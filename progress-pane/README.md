@@ -13,13 +13,32 @@ The pane always fits its window. When space runs short it drops the least import
 
 ## Install
 
-1. Clone this repo:
+At the prompt of a Claude Code terminal session:
 
-   ```sh
-   gh repo clone wewer-inc/wewer-claude-skills
-   ```
+```
+/plugin install progress-pane --marketplace wewer-inc/wewer-claude-skills
+```
 
-2. Point Claude Code at this folder in `~/.claude/settings.json`:
+Answer `y` to add the marketplace, then press Enter to install at user scope so the pane loads in every project. It becomes active right away. If you close it, type `/progress` to reopen it.
+
+From a shell instead:
+
+```sh
+claude plugin install progress-pane --marketplace wewer-inc/wewer-claude-skills
+```
+
+In the desktop app, where `/plugin` doesn't run, click **+** next to the prompt box, then **Plugins** → **Add marketplace** → `wewer-inc/wewer-claude-skills` → **Add plugin**.
+
+**The repo is private.** Installing only works if you have read access to `wewer-inc/wewer-claude-skills` and git on your machine can already reach github.com: either an SSH key, or `gh auth login` followed by `gh auth setup-git`. The install never prompts for a login.
+
+To update: `claude plugin marketplace update wewer-claude-skills`, then `claude plugin update progress-pane`.
+
+### Running it from a clone (for development)
+
+To work on the pane itself, load it from your clone instead of the installed copy:
+
+1. `gh repo clone wewer-inc/wewer-claude-skills`
+2. In `~/.claude/settings.json`, point Claude Code at the folder:
 
    ```json
    {
@@ -29,9 +48,10 @@ The pane always fits its window. When space runs short it drops the least import
    }
    ```
 
-3. Start a new Claude Code session. The pane opens on its own. If you close it, type `/progress` to reopen it.
+   For a single session only, use `claude --plugin-dir /absolute/path/to/wewer-claude-skills/progress-pane`.
+3. Start a new session. Edits load in the next session.
 
-To update, `git pull` in the repo and start a new session.
+Don't run the installed copy and the clone at the same time: you'd get two panes. Run `claude plugin disable progress-pane` while developing.
 
 ## Feeding it a plan
 
@@ -105,7 +125,7 @@ The types are in [`types/index.d.ts`](types/index.d.ts).
 
 | File | Purpose |
 | --- | --- |
-| `.claude-plugin/plugin.json` | Name, **version**, description |
+| `.claude-plugin/plugin.json` | Name, **version**, description, author |
 | `hooks/hooks.json` | Loads `register.tsx` |
 | `hooks/register.tsx` | Everything: sampling the plan, system and session data, and drawing the pane |
 | `types/index.d.ts` | Plan file and snapshot types |

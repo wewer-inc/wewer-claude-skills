@@ -1,1 +1,10 @@
-{ "name": "progress-pane", "version": "1.0.0", "description": "Side pane: plan progress, status, open questions, session tokens and system load", "types": "./types/index.d.ts", "license": "MIT" }
+{
+  "name": "progress-pane",
+  "version": "1.0.0",
+  "description": "Side pane: plan progress, status, open questions, session tokens and system load",
+  "author": {
+    "name": "wewer-inc"
+  },
+  "types": "./types/index.d.ts",
+  "license": "MIT"
+}

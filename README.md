@@ -1,54 +1,80 @@
 # wewer-claude-skills
 
-Claude Code skills and mods we use, kept under version control and released by tag.
+Claude Code skills and mods we use, kept under version control and released by tag. The repo is a Claude Code **marketplace**, so each item installs in one line.
 
 ## What's here
 
-| Folder | Kind | What it does | Latest |
+| Plugin | Kind | What it does | Latest |
 | --- | --- | --- | --- |
-| [`progress-pane/`](progress-pane/) | Mod (side pane) | Shows plan progress, open questions, session usage and system load beside the chat | `progress-pane-v1.0.0` |
+| [`progress-pane`](progress-pane/) | Mod (side pane) | Shows plan progress, open questions, session usage and system load beside the chat | `progress-pane--v1.0.0` |
 
-Each folder has its own README with install steps and usage.
+Each folder has its own README covering setup and usage.
 
-## Using one
+## Installing
 
-1. Clone the repo:
+At the prompt of a Claude Code terminal session:
 
-   ```sh
-   gh repo clone wewer-inc/wewer-claude-skills
-   ```
+```
+/plugin install <plugin> --marketplace wewer-inc/wewer-claude-skills
+```
 
-2. Follow the **Install** section of that folder's README.
-3. To stay on a released version, check out its tag (`git checkout progress-pane-v1.0.0`). To track the latest work, stay on `main` and `git pull`.
+For example, `/plugin install progress-pane --marketplace wewer-inc/wewer-claude-skills`. Answer `y` to add the marketplace (first time only), then press Enter for user scope. From a shell, use `claude plugin install <plugin> --marketplace wewer-inc/wewer-claude-skills`.
+
+**The repo is private.** You need read access to it on GitHub, and git on your machine must already reach github.com without prompting: an SSH key, or `gh auth login` then `gh auth setup-git`.
+
+To get updates:
+
+```sh
+claude plugin marketplace update wewer-claude-skills
+claude plugin update <plugin>
+```
+
+## Repo layout
+
+```
+.claude-plugin/marketplace.json   lists every plugin in this repo
+<plugin>/                         one folder per skill or mod
+  .claude-plugin/plugin.json      its name and version
+  README.md                       its install and usage notes
+  ...
+```
+
+A new skill or mod gets its own folder and an entry in `.claude-plugin/marketplace.json`:
+
+```json
+{ "name": "<plugin>", "source": "./<plugin>", "description": "<one line>" }
+```
 
 ## Versions and releases
 
-- Each skill or mod is versioned on its own, in `<folder>/.claude-plugin/plugin.json` (`"version"`), using [semver](https://semver.org):
+- Each plugin is versioned on its own, in `<plugin>/.claude-plugin/plugin.json` (`"version"`), using [semver](https://semver.org):
   - patch (`1.0.1`): fixes
   - minor (`1.1.0`): new features that don't break existing use
   - major (`2.0.0`): changes that break existing use
-- A release is an annotated git tag named `<folder>-v<version>`, e.g. `progress-pane-v1.0.0`, on the commit that set that version.
-- `main` always holds the latest work and may be ahead of the last tag.
+- A release is an annotated git tag named `<plugin>--v<version>`, e.g. `progress-pane--v1.0.0`. This is Claude Code's own convention; `claude plugin tag` creates and checks it.
+- `main` always holds the latest work and may be ahead of the last tag. Installs follow `main`.
 
 ### Releasing a change
 
 ```sh
 # 1. make the change, then check it
-claude plugin test <folder>
-claude plugin validate <folder>
+claude plugin test <plugin>
+claude plugin validate .            # checks the marketplace and every plugin
 
-# 2. bump "version" in <folder>/.claude-plugin/plugin.json and commit
-git commit -am "<folder>: <what changed> (v1.0.1)"
+# 2. bump "version" in <plugin>/.claude-plugin/plugin.json, update the
+#    "Latest" column above, and commit
+git commit -am "<plugin>: <what changed> (v1.0.1)"
+git push origin main
 
-# 3. tag the release and push
-git tag -a <folder>-v1.0.1 -m "<folder> 1.0.1"
-git push origin main <folder>-v1.0.1
+# 3. tag and push the release (refuses if the tree has uncommitted changes)
+claude plugin tag <plugin> --push
 ```
 
 ## For agents working in this repo
 
-- Read the folder's README before changing it. It describes the item's contract, such as the plan file format for `progress-pane`.
-- Run `claude plugin test <folder>` and `claude plugin validate <folder>` after every change. Report failures; don't skip them.
-- Keep each folder's README in step with its behaviour. Update the field reference, install steps and the "Latest" column above when they change.
-- Bump the version and tag only when the user asks for a release. Don't push tags on your own.
+- Read the plugin's README before changing it. It describes the plugin's contract, such as the plan file format for `progress-pane`.
+- After every change, run `claude plugin test <plugin>` and `claude plugin validate .`. Report failures; don't skip them.
+- Keep each plugin's README in step with its behaviour. When they change, update the field reference, install steps and the "Latest" column above.
+- A new plugin needs its folder, a `plugin.json` with `name`, `version`, `description` and `author`, a README with the install line, and an entry in `.claude-plugin/marketplace.json`.
+- Bump versions and tag only when the user asks for a release. Don't push tags on your own.
 - Don't commit generated files. `.claude-plugin/types/` is ignored.

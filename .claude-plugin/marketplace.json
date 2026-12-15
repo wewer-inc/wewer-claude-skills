@@ -1,0 +1,14 @@
+{
+  "name": "wewer-claude-skills",
+  "owner": {
+    "name": "wewer-inc"
+  },
+  "description": "Claude Code skills and mods used at wewer, versioned and released by tag",
+  "plugins": [
+    {
+      "name": "progress-pane",
+      "source": "./progress-pane",
+      "description": "Side pane: plan progress, status, open questions, session tokens and system load"
+    }
+  ]
+}
