@@ -27,9 +27,44 @@ Every plugin here does one job, explains what it reads and writes, and is versio
 | ------------------------------------ | ---- | ------------------------------------------------------------------------------------ | ------- |
 | [**progress-pane**](progress-pane/)  | Mod  | A btop-style side pane: plan progress, open questions, session usage and system load | `1.0.0` |
 
+---
+
+## Spotlight: progress-pane
+
+Long pieces of work with Claude are hard to follow from the chat alone. progress-pane keeps the plan in a pane beside the conversation, so you can see where things stand, what Claude needs from you, and what the session is costing, at a glance.
+
 [![progress-pane beside a Claude Code session: the plan with its phases and tasks, recent activity, an open question, and session and system meters](assets/progress-pane/hero.png)](progress-pane/)
 
-<sub>progress-pane beside a Claude Code session. All screenshots use made-up sample data.</sub>
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/progress-pane/detail-plan.png" alt="The plan box: overall progress, one bar per phase, the task in progress, now and next">
+      <p><b>Know where the work stands.</b> Overall progress, every phase, the task in progress, and what happens now and next.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/progress-pane/detail-questions.png" alt="The open questions box, with one question waiting and with none">
+      <p><b>See when Claude needs you.</b> Open questions get their own box and turn the status to <b>Waiting on you</b>, so nothing sits unanswered.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/progress-pane/detail-meters.png" alt="Session and system meters: context, rate limits, cost, CPU, RAM, swap and disk">
+      <p><b>Watch what the session uses.</b> Context window, rate limits and cost, next to your machine's CPU, RAM, swap and disk.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/progress-pane/pane-narrow.png" alt="The pane in a narrow window, folded down to the essentials" width="70%">
+      <p><b>Fits any window.</b> It never scrolls. In a narrow pane it drops the least important lines and folds the meters into one.</p>
+    </td>
+  </tr>
+</table>
+
+Install it in one line, then see [the full README](progress-pane/) for setup:
+
+```
+/plugin install progress-pane --marketplace wewer-inc/wewer-claude-skills
+```
+
+<sub>All screenshots use made-up sample data.</sub>
 
 ---
 
