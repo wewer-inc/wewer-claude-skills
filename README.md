@@ -27,6 +27,10 @@ Every plugin here does one job, explains what it reads and writes, and is versio
 | ------------------------------------ | ---- | ------------------------------------------------------------------------------------ | ------- |
 | [**progress-pane**](progress-pane/)  | Mod  | A btop-style side pane: plan progress, open questions, session usage and system load | `1.0.0` |
 
+[![progress-pane beside a Claude Code session: the plan with its phases and tasks, recent activity, an open question, and session and system meters](assets/progress-pane/hero.png)](progress-pane/)
+
+<sub>progress-pane beside a Claude Code session. All screenshots use made-up sample data.</sub>
+
 ---
 
 ## Quick start
@@ -54,6 +58,8 @@ claude plugin marketplace update wewer-claude-skills   # fetch the latest catalo
 claude plugin update <plugin>                          # update one plugin
 ```
 
+Each plugin is versioned on its own, and every release is tagged `<plugin>--v<version>`, for example [`progress-pane--v1.0.0`](https://github.com/wewer-inc/wewer-claude-skills/tree/progress-pane--v1.0.0). Installs follow `main`.
+
 ---
 
 ## Repository structure
@@ -68,35 +74,11 @@ claude plugin update <plugin>                          # update one plugin
 │   ├── hooks/               # The plugin's code
 │   ├── tests/               # Its tests
 │   └── README.md            # Install, usage and configuration
-├── CLAUDE.md                # Conventions for AI agents working in this repo
+├── assets/                  # Screenshots for the READMEs, kept out of plugin installs
+├── CLAUDE.md                # Conventions and release steps for maintainers and AI agents
 ├── SECURITY.md              # How to report a vulnerability
 ├── LICENSE
 └── NOTICE
-```
-
----
-
-## Versioning and releases
-
-Every plugin follows [semantic versioning](https://semver.org) on its own. Its version lives in `<plugin>/.claude-plugin/plugin.json`.
-
-| Change                          | Bump  | Example           |
-| ------------------------------- | ----- | ----------------- |
-| Bug fix                         | patch | `1.0.0` → `1.0.1` |
-| New feature, nothing breaks     | minor | `1.0.0` → `1.1.0` |
-| Change that breaks existing use | major | `1.0.0` → `2.0.0` |
-
-Each release is an annotated tag named `<plugin>--v<version>`, for example [`progress-pane--v1.0.0`](https://github.com/wewer-inc/wewer-claude-skills/tree/progress-pane--v1.0.0). Release tags are protected: once published, they are never moved or deleted. `main` carries the latest work, and installs track it.
-
-### Release checklist (maintainers)
-
-```bash
-claude plugin test <plugin>         # run the plugin's tests
-claude plugin validate .            # validate the marketplace and every plugin
-# bump "version" in <plugin>/.claude-plugin/plugin.json and the Plugins table above
-git commit -am "<plugin>: <what changed> (vX.Y.Z)"
-git push origin main
-claude plugin tag <plugin> --push   # creates and pushes <plugin>--vX.Y.Z
 ```
 
 ---

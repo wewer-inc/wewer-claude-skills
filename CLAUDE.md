@@ -1,6 +1,6 @@
 # wewer-claude-skills
 
-A Claude Code plugin marketplace, published by Wewer Technologies Inc. under Apache 2.0. The repo is public and read-only to outsiders. See README.md for layout, install and release steps.
+A Claude Code plugin marketplace, published by Wewer Technologies Inc. under Apache 2.0. The repo is public and read-only to outsiders. See README.md for layout and install steps; release steps are below.
 
 ## Rules for agents
 
@@ -13,3 +13,26 @@ A Claude Code plugin marketplace, published by Wewer Technologies Inc. under Apa
 - Commit with the GitHub private email set in this repo's git config. Never put a personal email address, client-specific details or proprietary code in a commit or file.
 - Write the contact address only as `hello [at] wewer [dot] io`, never in plain form, to keep it away from scrapers.
 - Don't commit generated files. `.claude-plugin/types/` is ignored.
+- Screenshots live in `assets/<plugin>/`, never inside the plugin's folder, so installs stay small. Use only made-up sample data in them: no real projects, people, clients, hashes or paths.
+- Don't use em dashes in docs; use a hyphen or rephrase.
+
+## Releasing
+
+Every plugin follows [semantic versioning](https://semver.org) on its own. Its version lives in `<plugin>/.claude-plugin/plugin.json`.
+
+| Change                          | Bump  | Example           |
+| ------------------------------- | ----- | ----------------- |
+| Bug fix                         | patch | `1.0.0` → `1.0.1` |
+| New feature, nothing breaks     | minor | `1.0.0` → `1.1.0` |
+| Change that breaks existing use | major | `1.0.0` → `2.0.0` |
+
+A release is an annotated tag named `<plugin>--v<version>` on the commit that set that version. Release tags are protected: once pushed they can't be moved or deleted.
+
+```bash
+claude plugin test <plugin>         # run the plugin's tests
+claude plugin validate .            # validate the marketplace and every plugin
+# bump "version" in <plugin>/.claude-plugin/plugin.json, and the Plugins table in README.md
+git commit -am "<plugin>: <what changed> (vX.Y.Z)"
+git push origin main
+claude plugin tag <plugin> --push   # creates and pushes <plugin>--vX.Y.Z
+```

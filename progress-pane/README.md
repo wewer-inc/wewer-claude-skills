@@ -4,56 +4,54 @@
 
 Part of [**wewer-claude-skills**](../) · Apache 2.0 · v1.0.0
 
-```
-╭─┐plan┌────────────────────────┐♦ Waiting on you┌─╮
-│ Billing service v2                           37% │
-│ ██████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │
-│ 1/4 phases done                     since Dec 12 │
-│ √ Design and schema              ██████████ 100% │
-│ ► API endpoints                  ██████░░░░  63% │
-│   └ 5/8 tasks · 6 Rate limits                    │
-│   Web dashboard                  ░░░░░░░░░░   0% │
-│   Release                        ░░░░░░░░░░   0% │
-│ now  Adding rate limits to the public endpoints  │
-│ next Exports, then the audit log                 │
-│ ! Staging deploy waits on the new DB role        │
-╰────────────────────────────┘plan updated 2m ago└─╯
-╭─┐activity┌───────────────────────────────────────╮
-│ 11:15 Started rate limits                        │
-│ 10:40 Credits endpoint passing tests             │
-│ 10:02 Webhooks merged                            │
-╰──────────────────────────────────────────────────╯
-╭─┐open questions┌────────────────────────┐1 open┌─╮
-│ 1. Per-key or per-IP rate limits?                │
-╰──────────────────────────────────────────────────╯
-╭─┐session┌───────────────────────────────┐$12.34┌─╮
-│ Context  ███████████░░░░░░░░░░░░░░░░░ 412k/1000k │
-│ 5h limit ██████░░░░░░░░░░░░░░░░░░░░░░        23% │
-│ 7d limit ███░░░░░░░░░░░░░░░░░░░░░░░░░         9% │
-╰──────────────────────────────────────────────────╯
-╭─┐system┌─────────────────────────────────────────╮
-│ CPU  ███░░░░░░░░░░░░░░░░░░░░░░░░░            12% │
-│ RAM  ███████████░░░░░░░░░░░░░░░░░    12.8G/32.0G │
-│ Swap █░░░░░░░░░░░░░░░░░░░░░░░░░░░      0.4G/8.0G │
-│ Disk ████████░░░░░░░░░░░░░░░░░░░░ 302.1G/1006.9G │
-╰──────────────────────────────────────────────────╯
+![progress-pane beside a Claude Code session: the plan with its phases and tasks, recent activity, an open question, and session and system meters](../assets/progress-pane/hero.png)
 
-```
+<sub>All screenshots use made-up sample data.</sub>
 
 ---
 
 ## What it shows
 
-| Box                | What's in it                                                                                     |
-| ------------------ | ------------------------------------------------------------------------------------------------ |
-| **plan**           | The work's title and overall progress, one bar per phase, the active phase's tasks, `now`, `next` and standing notes |
-| **status**         | In the plan's top border: Running, Completed, Idle, or **Waiting on you** when a question is open |
-| **activity**       | The latest milestones, newest first                                                              |
-| **open questions** | Everything Claude is waiting on you for. Always shown, even when empty                           |
-| **session**        | Context window use, 5-hour and 7-day rate limits, and session cost                               |
-| **system**         | CPU, RAM, swap and disk. Works on Linux, WSL and macOS                                           |
+<table>
+  <tr>
+    <td width="50%"><img src="../assets/progress-pane/pane-running.png" alt="The pane mid-work: one phase active, a question waiting"></td>
+    <td width="50%"><img src="../assets/progress-pane/pane-completed.png" alt="The pane when the work is done: every phase complete, nothing waiting"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Mid-work</b><br>One phase active, a question waiting on you</td>
+    <td align="center"><b>Done</b><br>Every phase complete, nothing waiting</td>
+  </tr>
+</table>
 
-The pane always fits its window. When space runs short it drops the least important lines first, and falls back to a single CPU / RAM / context line, so it never scrolls.
+### Plan
+
+<img src="../assets/progress-pane/detail-plan.png" alt="The plan box" width="640">
+
+The work's title and overall progress, then one bar per phase. Under the active phase: its task count, the task in progress, and the phase's note. Then `now`, `next`, and standing notes marked `!`. The top border carries the status (Running, Completed, Idle, or **Waiting on you**) and the bottom border says how long ago the plan was last updated.
+
+### Activity
+
+<img src="../assets/progress-pane/detail-activity.png" alt="The activity box" width="640">
+
+The latest milestones, newest first.
+
+### Open questions
+
+<img src="../assets/progress-pane/detail-questions.png" alt="The open questions box, with one question and with none" width="640">
+
+Everything Claude is waiting on you for. It is always on screen, even when empty, and any open question turns the status to **Waiting on you**.
+
+### Session and system
+
+<img src="../assets/progress-pane/detail-meters.png" alt="The session and system meters" width="640">
+
+Context window use, the 5-hour and 7-day rate limits, and the session's cost. Then CPU, RAM, swap and disk, on Linux, WSL and macOS.
+
+### Fits any window
+
+<img src="../assets/progress-pane/pane-narrow.png" alt="The pane in a narrow window, with a single load line" width="360">
+
+The pane never scrolls. When space runs short it drops the least important lines first, and folds the session and system boxes into a single CPU / RAM / context line.
 
 ---
 
