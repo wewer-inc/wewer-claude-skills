@@ -1,0 +1,4 @@
+# Generated Claude Code type stubs
+.claude-plugin/types/
+node_modules/
+.DS_Store
