@@ -1,9 +1,10 @@
 {
   "name": "wewer-claude-skills",
   "owner": {
-    "name": "wewer-inc"
+    "name": "Wewer Technologies Inc.",
+    "url": "https://wewer.io"
   },
-  "description": "Claude Code skills and mods used at wewer, versioned and released by tag",
+  "description": "Claude Code skills and mods from Wewer, versioned and released by tag",
   "plugins": [
     {
       "name": "progress-pane",

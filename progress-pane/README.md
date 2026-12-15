@@ -1,71 +1,102 @@
 # progress-pane
 
-A side pane for Claude Code, styled after btop. It shows:
+> A btop-style side pane for Claude Code. See where a long piece of work stands, what Claude is waiting on you for, and how much of your context and machine it is using, without asking.
 
-- **plan**: the current project's plan, with its phases, overall progress, the active phase's task count and current task, `now` / `next`, and standing notes
-- **status**: Running, Completed, Idle, or Waiting on you
-- **activity**: the latest log entries
-- **open questions**: what Claude is waiting on you for
-- **session**: context use, rate limits and cost
-- **system**: CPU, RAM, swap and disk (Linux, WSL and macOS)
+Part of [**wewer-claude-skills**](../) · Apache 2.0 · v1.0.0
 
-The pane always fits its window. When space runs short it drops the least important lines instead of scrolling.
+```
+╭─┐plan┌────────────────────────┐♦ Waiting on you┌─╮
+│ Billing service v2                           37% │
+│ ██████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │
+│ 1/4 phases done                     since Dec 12 │
+│ √ Design and schema              ██████████ 100% │
+│ ► API endpoints                  ██████░░░░  63% │
+│   └ 5/8 tasks · 6 Rate limits                    │
+│   Web dashboard                  ░░░░░░░░░░   0% │
+│   Release                        ░░░░░░░░░░   0% │
+│ now  Adding rate limits to the public endpoints  │
+│ next Exports, then the audit log                 │
+│ ! Staging deploy waits on the new DB role        │
+╰────────────────────────────┘plan updated 2m ago└─╯
+╭─┐activity┌───────────────────────────────────────╮
+│ 11:15 Started rate limits                        │
+│ 10:40 Credits endpoint passing tests             │
+│ 10:02 Webhooks merged                            │
+╰──────────────────────────────────────────────────╯
+╭─┐open questions┌────────────────────────┐1 open┌─╮
+│ 1. Per-key or per-IP rate limits?                │
+╰──────────────────────────────────────────────────╯
+╭─┐session┌───────────────────────────────┐$12.34┌─╮
+│ Context  ███████████░░░░░░░░░░░░░░░░░ 412k/1000k │
+│ 5h limit ██████░░░░░░░░░░░░░░░░░░░░░░        23% │
+│ 7d limit ███░░░░░░░░░░░░░░░░░░░░░░░░░         9% │
+╰──────────────────────────────────────────────────╯
+╭─┐system┌─────────────────────────────────────────╮
+│ CPU  ███░░░░░░░░░░░░░░░░░░░░░░░░░            12% │
+│ RAM  ███████████░░░░░░░░░░░░░░░░░    12.8G/32.0G │
+│ Swap █░░░░░░░░░░░░░░░░░░░░░░░░░░░      0.4G/8.0G │
+│ Disk ████████░░░░░░░░░░░░░░░░░░░░ 302.1G/1006.9G │
+╰──────────────────────────────────────────────────╯
+
+```
+
+---
+
+## What it shows
+
+| Box                | What's in it                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------ |
+| **plan**           | The work's title and overall progress, one bar per phase, the active phase's tasks, `now`, `next` and standing notes |
+| **status**         | In the plan's top border: Running, Completed, Idle, or **Waiting on you** when a question is open |
+| **activity**       | The latest milestones, newest first                                                              |
+| **open questions** | Everything Claude is waiting on you for. Always shown, even when empty                           |
+| **session**        | Context window use, 5-hour and 7-day rate limits, and session cost                               |
+| **system**         | CPU, RAM, swap and disk. Works on Linux, WSL and macOS                                           |
+
+The pane always fits its window. When space runs short it drops the least important lines first, and falls back to a single CPU / RAM / context line, so it never scrolls.
+
+---
 
 ## Install
 
-At the prompt of a Claude Code terminal session:
+In any Claude Code terminal session:
 
 ```
 /plugin install progress-pane --marketplace wewer-inc/wewer-claude-skills
 ```
 
-Answer `y` to add the marketplace, then press Enter to install at user scope so the pane loads in every project. It becomes active right away. If you close it, type `/progress` to reopen it.
+Answer `y` to add the marketplace, then press Enter to install at user scope so the pane loads in every project. It opens right away; if you close it, type `/progress` to bring it back.
 
-From a shell instead:
+From a shell:
 
-```sh
+```bash
 claude plugin install progress-pane --marketplace wewer-inc/wewer-claude-skills
 ```
 
-In the desktop app, where `/plugin` doesn't run, click **+** next to the prompt box, then **Plugins** → **Add marketplace** → `wewer-inc/wewer-claude-skills` → **Add plugin**.
+In the desktop app: **+** next to the prompt box → **Plugins** → **Add marketplace** → `wewer-inc/wewer-claude-skills` → **Add plugin**.
 
-The repo is public, so installing needs no GitHub login.
+To update:
 
-To update: `claude plugin marketplace update wewer-claude-skills`, then `claude plugin update progress-pane`.
+```bash
+claude plugin marketplace update wewer-claude-skills
+claude plugin update progress-pane
+```
 
-### Running it from a clone (for development)
+---
 
-To work on the pane itself, load it from your clone instead of the installed copy:
+## Give it a plan
 
-1. `gh repo clone wewer-inc/wewer-claude-skills`
-2. In `~/.claude/settings.json`, point Claude Code at the folder:
-
-   ```json
-   {
-     "env": {
-       "CLAUDE_CODE_PLUGIN_DIRS": "/absolute/path/to/wewer-claude-skills/progress-pane"
-     }
-   }
-   ```
-
-   For a single session only, use `claude --plugin-dir /absolute/path/to/wewer-claude-skills/progress-pane`.
-3. Start a new session. Edits load in the next session.
-
-Don't run the installed copy and the clone at the same time: you'd get two panes. Run `claude plugin disable progress-pane` while developing.
-
-## Feeding it a plan
-
-The pane only reads; Claude writes the plan. It looks for
+The pane only reads. Claude writes the plan to a JSON file, and the pane re-reads it every 3 seconds:
 
 ```
 ~/.claude/progress/<slug>.json
 ```
 
-where `<slug>` is the session's project root with every character that isn't a letter or digit replaced by `-`. For example, `/mnt/d/work/my-app` becomes `-mnt-d-work-my-app`. If that file doesn't exist, the pane checks each parent folder in turn, so one file covers a project's subfolders and worktrees. The pane re-reads the file every 3 seconds. If `CLAUDE_CONFIG_DIR` is set, it is used in place of `~/.claude`.
+`<slug>` is the session's project folder with every character that isn't a letter or digit replaced by `-`, so `/home/me/my-app` becomes `-home-me-my-app`. If that file doesn't exist, the pane tries each parent folder in turn, so one file covers a project's subfolders and worktrees. When `CLAUDE_CONFIG_DIR` is set, it replaces `~/.claude`.
 
-Claude only keeps this file current if you tell it to. Add the block below to `~/.claude/CLAUDE.md`, which applies to every project, or to one project's `CLAUDE.md`.
+**Claude only keeps this file current if you ask it to.** Paste the block below into `~/.claude/CLAUDE.md` to turn it on for every project, or into one project's `CLAUDE.md`.
 
-### Instructions for Claude (copy into CLAUDE.md)
+### Instructions for Claude
 
 ````markdown
 ## Progress pane
@@ -73,7 +104,7 @@ Claude only keeps this file current if you tell it to. Add the block below to `~
 I use the `progress-pane` side pane. It reads plan progress from
 `~/.claude/progress/<slug>.json`, where the slug is the session's project root
 with every non-alphanumeric character replaced by `-`
-(`/mnt/d/work/my-app` → `-mnt-d-work-my-app`). Parent folders are checked too.
+(`/home/me/my-app` → `-home-me-my-app`). Parent folders are checked too.
 
 Keep the file current whenever a conversation runs multi-step work (a plan,
 phases, tasks, a long build):
@@ -105,37 +136,60 @@ phases, tasks, a long build):
 - Keep `now`, `next` and questions short: each is one line, cut at the pane's width.
 ````
 
-### Field reference
+### Plan file reference
 
-| Field | Type | Shown as |
-| --- | --- | --- |
-| `title` | string, required | Plan heading |
-| `status` | `running` \| `completed` \| `idle` | Status badge. Defaults to Running when a plan exists. Any `waiting` entry overrides it with "Waiting on you". |
-| `phases[]` | `{ name, weight?, done, total, note? }` | One bar per phase. Overall % is the weighted average of `done / total`; `weight` defaults to 1. A phase with `0 < done < total` is the active one. |
-| `tasks` | `{ heading, items[] }` | Under the active phase: "n/m tasks" plus the item whose `status` is `active`. Items are not listed one by one. |
-| `started` | string | "since …" next to the phase count |
-| `now`, `next` | string | One line each |
-| `notes[]` | string | Lines starting with `!` |
-| `log[]` | `{ at?, text }` | Activity box. Shows the newest 8, newest first. |
-| `waiting[]` | string | Open questions box. It is always shown and says "Nothing waiting on you" when empty. |
+| Field       | Type                                    | Shown as |
+| ----------- | --------------------------------------- | -------- |
+| `title`     | string, required                        | The plan's heading |
+| `status`    | `running` \| `completed` \| `idle`      | The status badge. Defaults to Running when a plan exists; any `waiting` entry overrides it with **Waiting on you** |
+| `phases[]`  | `{ name, weight?, done, total, note? }` | One bar per phase. Overall progress is the average of `done / total` weighted by `weight` (default 1). The phase with `0 < done < total` is the active one |
+| `tasks`     | `{ heading, items[] }`                  | Under the active phase: "n/m tasks" and the item whose `status` is `active` |
+| `started`   | string                                  | "since …" beside the phase count |
+| `now`       | string                                  | One line: what's happening |
+| `next`      | string                                  | One line: what comes after |
+| `notes[]`   | string                                  | Lines marked `!` |
+| `log[]`     | `{ at?, text }`                         | The activity box, newest 8, newest first |
+| `waiting[]` | string                                  | The open questions box |
 
-The types are in [`types/index.d.ts`](types/index.d.ts).
+The full types are in [`types/index.d.ts`](types/index.d.ts).
 
-## Developing
+---
 
-| File | Purpose |
-| --- | --- |
-| `.claude-plugin/plugin.json` | Name, **version**, description, author |
-| `hooks/hooks.json` | Loads `register.tsx` |
-| `hooks/register.tsx` | Everything: sampling the plan, system and session data, and drawing the pane |
-| `types/index.d.ts` | Plan file and snapshot types |
-| `tests/pane.test.tsx` | Layout tests at several pane sizes, plus macOS meter parsing |
+## Privacy
 
-Run the tests and checks from the repo root:
+Everything stays on your machine. The pane reads its plan file, `/proc` (or `sysctl`, `vm_stat` and `ps` on macOS) and `df`, plus the session's usage figures from Claude Code. It writes no files and makes no network requests.
 
-```sh
-claude plugin test progress-pane
-claude plugin validate progress-pane
+---
+
+## Development
+
+| File                          | Purpose |
+| ----------------------------- | ------- |
+| `.claude-plugin/plugin.json`  | Name, version, description, license |
+| `hooks/hooks.json`            | Loads `register.tsx` |
+| `hooks/register.tsx`          | The whole plugin: reads the plan, samples system and session data, draws the pane |
+| `types/index.d.ts`            | Plan file and snapshot types |
+| `tests/pane.test.tsx`         | Layout tests at several pane sizes, and macOS meter parsing |
+
+To run it from a clone instead of the installed copy:
+
+```bash
+gh repo clone wewer-inc/wewer-claude-skills
+claude plugin disable progress-pane    # avoid running two panes at once
+claude --plugin-dir "$PWD/wewer-claude-skills/progress-pane"
 ```
 
-Changes to `register.tsx` load in the next session.
+To load your clone in every session, set `CLAUDE_CODE_PLUGIN_DIRS` to the same folder in the `env` block of `~/.claude/settings.json`. Code changes load when the next session starts.
+
+Run the checks from the repo root:
+
+```bash
+claude plugin test progress-pane
+claude plugin validate .
+```
+
+---
+
+## Questions and requests
+
+Email **hello [at] wewer [dot] io**. For security issues, see [SECURITY.md](../SECURITY.md).

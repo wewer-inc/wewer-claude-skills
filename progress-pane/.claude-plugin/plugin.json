@@ -3,8 +3,10 @@
   "version": "1.0.0",
   "description": "Side pane: plan progress, status, open questions, session tokens and system load",
   "author": {
-    "name": "wewer-inc"
+    "name": "Wewer Technologies Inc.",
+    "url": "https://wewer.io"
   },
   "types": "./types/index.d.ts",
-  "license": "MIT"
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/wewer-inc/wewer-claude-skills/tree/main/progress-pane"
 }
