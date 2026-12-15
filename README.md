@@ -9,9 +9,9 @@
                 The open engineering foundation by Wewer
 ```
 
-> We believe good tooling should be shared, not rebuilt by every team. This repository is Wewer's collection of Claude Code skills and mods: the plugins our engineers use every day, released in the open. It contains no client logic or proprietary business code — only tooling we trust and keep refining in the open.
+> We believe good tooling should be shared, not rebuilt by every team. This repository is Wewer's collection of Claude Code skills and mods: the plugins our engineers use every day, released in the open. It contains no client logic or proprietary business code - only tooling we trust and keep refining in the open.
 
-Built and maintained by [Wewer Technologies Inc.](https://wewer.io) — used daily by our own team, not abandoned.
+Built and maintained by [Wewer Technologies Inc.](https://wewer.io) - used daily by our own team, not abandoned.
 
 ---
 
@@ -37,7 +37,7 @@ In any Claude Code terminal session:
 /plugin install progress-pane --marketplace wewer-inc/wewer-claude-skills
 ```
 
-Answer `y` to add the marketplace (first time only), then press Enter to install at user scope. The plugin is active immediately — no restart, no GitHub login.
+Answer `y` to add the marketplace (first time only), then press Enter to install at user scope. The plugin is active immediately - no restart, no GitHub login.
 
 From a shell:
 
@@ -107,7 +107,7 @@ This repository is read-only: issues are closed, outside pull requests are not m
 
 For questions, bug reports, feature requests or ideas for new plugins, email us at **hello [at] wewer [dot] io**.
 
-For security issues, see [SECURITY.md](SECURITY.md) — please don't report them in public.
+For security issues, see [SECURITY.md](SECURITY.md) - please don't report them in public.
 
 ---
 
