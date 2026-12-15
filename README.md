@@ -20,7 +20,7 @@ At the prompt of a Claude Code terminal session:
 
 For example, `/plugin install progress-pane --marketplace wewer-inc/wewer-claude-skills`. Answer `y` to add the marketplace (first time only), then press Enter for user scope. From a shell, use `claude plugin install <plugin> --marketplace wewer-inc/wewer-claude-skills`.
 
-**The repo is private.** You need read access to it on GitHub, and git on your machine must already reach github.com without prompting: an SSH key, or `gh auth login` then `gh auth setup-git`.
+The repo is public and needs no GitHub login to install from. It is read-only for everyone outside wewer-inc: there are no issues, no CI, and only maintainers can push.
 
 To get updates:
 

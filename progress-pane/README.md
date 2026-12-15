@@ -29,7 +29,7 @@ claude plugin install progress-pane --marketplace wewer-inc/wewer-claude-skills
 
 In the desktop app, where `/plugin` doesn't run, click **+** next to the prompt box, then **Plugins** → **Add marketplace** → `wewer-inc/wewer-claude-skills` → **Add plugin**.
 
-**The repo is private.** Installing only works if you have read access to `wewer-inc/wewer-claude-skills` and git on your machine can already reach github.com: either an SSH key, or `gh auth login` followed by `gh auth setup-git`. The install never prompts for a login.
+The repo is public, so installing needs no GitHub login.
 
 To update: `claude plugin marketplace update wewer-claude-skills`, then `claude plugin update progress-pane`.
 
