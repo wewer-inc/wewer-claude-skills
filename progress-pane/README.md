@@ -59,7 +59,15 @@ Context window use, the 5-hour and 7-day rate limits, and the session's cost. Th
 
 <img src="../assets/progress-pane/pane-narrow.png" alt="The pane in a narrow window, with a single load line" width="360">
 
-The pane never scrolls. When space runs short it drops the least important lines first, and folds the session and system boxes into a single CPU / RAM / context line.
+In the terminal the pane never scrolls. When space runs short it drops the least important lines first, and folds the session and system boxes into a single CPU / RAM / context line.
+
+### In the desktop app
+
+In the Code tab of the Claude desktop app, the pane is drawn in the app's own style: its font, sizes and background, with text in your theme's colors, so it follows light and dark mode. The section labels and the red-to-yellow bars keep the pane's colors. The plan shows as the app's own progress bar.
+
+The app keeps a checklist of the current request's steps under Claude's latest message. The pane shows a copy of it under the plan, so one glance covers both: the plan for the whole session, and the steps of the request in hand.
+
+Minimized, the pane shows the plan and its progress, or the CPU, RAM and context meters when there is no plan.
 
 ---
 
@@ -79,7 +87,7 @@ From a shell:
 claude plugin install progress-pane --marketplace wewer-inc/wewer-claude-skills
 ```
 
-In the desktop app's Code tab: **+** next to the prompt box → **Plugins** → **Add marketplace** → `wewer-inc/wewer-claude-skills` → **Add plugin**. The pane looks the same as in the terminal.
+In the desktop app's Code tab: **+** next to the prompt box → **Plugins** → **Add marketplace** → `wewer-inc/wewer-claude-skills` → **Add plugin**. There the pane is drawn in the app's own style; see [In the desktop app](#in-the-desktop-app).
 
 It runs on Windows, macOS, Linux and WSL, with nothing else to install.
 
@@ -103,6 +111,10 @@ There is nothing to set up. The pane gives Claude a `progress` tool, and its des
 The pane merges the change into the plan, adds the times itself, saves it and redraws at once. The tool never asks for permission, and only the main conversation can use it, not subagents.
 
 To start a plan yourself, ask: *"Track this work in the progress pane."* To see what Claude has stored, ask it to read the plan back.
+
+In the desktop app, Claude also keeps the app's checklist, as the app asks. There the pane tells Claude what each one is for: the checklist holds the steps of the current request, and the `progress` tool holds work that spans several requests, with its phases, what comes next and the questions waiting on you. A request finished in one turn gets the checklist only, and no plan.
+
+The checklist tool belongs to the app, not to a published interface. If an app update renames or reshapes it, the pane's checklist stays empty and everything else keeps working.
 
 ### Where the plan lives
 
@@ -175,7 +187,8 @@ Everything stays on your machine, and the pane makes no network requests. It wri
 
 - the session's usage figures, and its folder and git branch for the top line, from Claude Code;
 - system load from `/proc` and `df` on Linux and WSL, `sysctl`, `vm_stat`, `ps` and `df` on macOS, and Windows' own CIM classes through PowerShell on Windows;
-- with the changes box on, the git status of the session's repository, which Claude Code answers only for a workspace you have trusted. The pane never runs git itself.
+- with the changes box on, the git status of the session's repository, which Claude Code answers only for a workspace you have trusted. The pane never runs git itself;
+- in the desktop app, the checklist Claude sends to the app's own task list, which it copies and passes on unchanged.
 
 ---
 
@@ -187,14 +200,16 @@ Everything stays on your machine, and the pane makes no network requests. It wri
 | `hooks/hooks.json`            | Loads `register.tsx` |
 | `hooks/register.tsx`          | Wiring: session start and swaps, sampling, the tools, the pane |
 | `hooks/store.ts`              | Plan files: reading, updating, swaps and cleanup |
-| `hooks/tools.ts`              | The `progress` tool |
-| `hooks/draw.tsx`              | Drawing the pane, and fitting it to the window |
+| `hooks/tools.ts`              | The `progress` tool, and what Claude is told in the desktop app |
+| `hooks/draw.tsx`              | Drawing the terminal pane, and fitting it to the window |
+| `hooks/native.tsx`            | Drawing the pane in the desktop app's own style |
+| `hooks/checklist.ts`          | Copying the desktop app's checklist |
 | `hooks/system.ts`             | CPU, RAM, swap and disk on each platform |
 | `hooks/changes.ts`            | The changes box |
 | `hooks/pathline.ts`           | The folder and branch line |
 | `hooks/settings.ts`           | The settings and the `pane_settings` tool |
 | `types/index.d.ts`            | Plan file, update and snapshot types |
-| `tests/`                      | Tests for each of the above, at many pane sizes, on both surfaces |
+| `tests/`                      | Tests for each of the above, at many pane sizes, in the terminal and the desktop app |
 
 To run it from a clone instead of the installed copy:
 
