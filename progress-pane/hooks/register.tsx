@@ -44,6 +44,21 @@ async function findPlan($: EngineInterface): Promise<{ file: string; progress: P
   return { file, progress, savedAt }
 }
 
+// The folder the session works in and its branch, for the path line.
+async function place($: EngineInterface): Promise<{ cwd: string; home: string; branch: string | null }> {
+  const cwd = await $.session.cwd().catch(() => '')
+  const home = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE')) || ''
+  let branch: string | null = null
+  if (cwd) {
+    try {
+      branch = (await $.vcs.detect({ path: cwd }))?.branch ?? null
+    } catch {
+      branch = null
+    }
+  }
+  return { cwd, home, branch }
+}
+
 async function sample($: EngineInterface): Promise<void> {
   const { file, progress, savedAt } = await findPlan($)
 
@@ -79,7 +94,8 @@ async function sample($: EngineInterface): Promise<void> {
     // usage is best effort
   }
 
-  await update($, snap, () => ({ progress, file, savedAt, checkedAt: Date.now(), system, session, cost }))
+  const where = await place($)
+  await update($, snap, () => ({ progress, file, savedAt, checkedAt: Date.now(), system, session, cost, ...where }))
   openForPlan($, progress)
 }
 

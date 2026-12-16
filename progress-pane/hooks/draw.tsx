@@ -1,4 +1,5 @@
 import type { Meter, Settings, Snapshot } from '../types'
+import { shortPath } from './pathline'
 import { clamp } from './system'
 
 export type View = { cols: number; rows: number; surface: string; settings: Settings }
@@ -47,8 +48,18 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
   const { Box, Text } = el
   // The pane's own body, inside its frame: draw exactly this, never more.
   const W = Math.max(28, view.cols || 44)
-  const rows = Math.max(6, view.rows || 30)
+  const bodyRows = Math.max(6, view.rows || 30)
   const inner = W - 4
+
+  // The path line: the folder, then the branch, dim and unframed. It always
+  // shows, so the boxes get one row less.
+  let pathSegs: { t: string; c?: string }[] | null = null
+  if (s.cwd) {
+    const br = s.branch ? ` · ${[...s.branch].slice(0, 24).join('')}` : ''
+    const room = W - [...br].length
+    pathSegs = room >= 8 ? [{ t: shortPath(s.cwd, s.home, room), c: C.dim }, { t: br, c: C.dim }] : [{ t: shortPath(s.cwd, s.home, W), c: C.dim }]
+  }
+  const rows = bodyRows - (pathSegs ? 1 : 0)
 
   // ---- building blocks -------------------------------------------------
   type Seg = { t: string; c?: string; b?: boolean }
@@ -263,6 +274,23 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
     }
     const order = [...panels].filter(pn => !pn.keep).sort((a, b) => a.prio - b.prio)
     while (height() > rows && order.length) order.shift()!.rows = []
+    // Still too tall (a tiny pane): kept boxes give up rows too, lowest first,
+    // and a box left empty goes. The plan's title row is the last to go.
+    while (height() > rows) {
+      let worst: { pn: Panel; i: number } | null = null
+      for (const pn of panels) {
+        pn.rows.forEach((r, i) => {
+          if (!worst || r.prio < worst.pn.rows[worst.i]!.prio) worst = { pn, i }
+        })
+      }
+      if (!worst) {
+        for (const pn of panels) pn.keep = false
+        break
+      }
+      const w = worst as { pn: Panel; i: number }
+      w.pn.rows.splice(w.i, 1)
+      if (!w.pn.rows.length) w.pn.keep = false
+    }
   }
   squeeze()
   // When the full session and system boxes don't fit, keep one compact
@@ -291,6 +319,7 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
   }
 
   const out: unknown[] = []
+  if (pathSegs) out.push(draw(pathSegs))
   for (const pn of panels) {
     if (!pn.rows.length && !pn.keep) continue
     out.push(draw(top(pn)))

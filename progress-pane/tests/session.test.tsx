@@ -41,3 +41,28 @@ test('corrupt plan file draws no plan boxes', async ($, on) => {
   const { titles } = await mountPane($, 44, 30)
   expect(titles).toEqual(['session', 'system'])
 })
+
+test('path line leads with the folder and branch', async ($, on) => {
+  setup(on, { id: 'P', branch: 'main', files: { [`${SESSIONS}/P.json`]: plan('Plan P') } })
+  for (const [cols, rows] of [[44, 30], [30, 8], [28, 6]] as const) {
+    const { rows: drawn, ui } = await mountPane($, cols, rows)
+    expect(drawn[0]).toBe('~/work/app · main')
+    expect(drawn.length <= rows).toBe(true)
+    for (const r of drawn) expect([...r].length <= cols).toBe(true)
+    await ui.unmount()
+  }
+})
+
+test('path line outside a repo has no branch', async ($, on) => {
+  setup(on, { cwd: '/srv/app' })
+  const { rows } = await mountPane($, 44, 30)
+  expect(rows[0]).toBe('/srv/app')
+})
+
+test('a 28x6 pane with a question still fits, plan title kept', async ($, on) => {
+  setup(on, { id: 'Q', branch: 'main', files: { [`${SESSIONS}/Q.json`]: plan('Plan Q', { waiting: ['Ship it?'], now: 'Waiting' }) } })
+  const { rows } = await mountPane($, 28, 6)
+  expect(rows.length <= 6).toBe(true)
+  for (const r of rows) expect([...r].length <= 28).toBe(true)
+  expect(rows.join('\n').includes('Plan Q')).toBe(true)
+})

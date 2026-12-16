@@ -41,6 +41,10 @@ export type Snapshot = {
   system: Meter[]
   session: Meter[]
   cost?: string
+  // The session's folder, the home folder it is shown against, and the branch.
+  cwd: string
+  home: string
+  branch: string | null
 }
 
 declare module 'claude-code' {

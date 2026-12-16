@@ -21,6 +21,9 @@ export type SetupOptions = {
   run?: (argv: readonly string[]) => string
   // What session.surfaces answers; default: the surface given, else none.
   surfaces?: string[]
+  // The session's folder (default ~/work/app) and its git branch (default: no repo).
+  cwd?: string
+  branch?: string | null
 }
 
 const dirOf = (p: string) => p.slice(0, p.lastIndexOf('/'))
@@ -44,6 +47,11 @@ export function setup(on: any, opts: SetupOptions = {}): Setup {
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
   on('session.attach', (_: unknown, e: any) => ({ clientId: e.clientId }))
   on('session.id', () => ({ value: session.id }))
+  on('session.cwd', () => ({ value: opts.cwd ?? `${HOME}/work/app` }))
+  // vcs.detect is answered with its own result: the working copy, or null.
+  on('vcs.detect', (_: unknown, e: any) =>
+    opts.branch ? { vcs: 'git', root: e.path, mainRoot: null, revision: null, branch: opts.branch, defaultBranch: 'main', remote: null } : null,
+  )
   on('session.info', () => ({ value: { transcriptPath: '', platform: opts.platform ?? 'linux' } }))
   on('env.get', (_: unknown, e: any) => ({ value: env[e.name] }))
   on('fs.stat', (_: unknown, e: any) => {
@@ -117,10 +125,17 @@ export function setup(on: any, opts: SetupOptions = {}): Setup {
 export const PROGRESS = 'mcp__progress-pane__progress'
 export const SETTINGS = 'mcp__progress-pane__pane_settings'
 
-// The pane's lines as now drawn, for a pane already mounted.
+const textOf = (n: any): string => (typeof n === 'string' ? n : (n?.children ?? []).map(textOf).join(''))
+
+// Every row the pane draws, top to bottom: the path line and each box's lines.
+export async function readRows(ui: any): Promise<string[]> {
+  const root = await ui.drawn()
+  return (root.children ?? []).map(textOf)
+}
+
+// The boxes' lines alone, for a pane already mounted.
 export async function readLines(ui: any): Promise<string[]> {
-  const nodes = await ui.findAll({ type: 'Text', text: /^[╭│╰].*[╮│╯]$/ })
-  return nodes.map((n: any) => n.text ?? '')
+  return (await readRows(ui)).filter(r => /^[╭│╰].*[╮│╯]$/.test(r))
 }
 
 // Starts the session once (as mountPane does) without mounting the pane.
@@ -138,7 +153,7 @@ export async function mountPane(
   cols: number,
   rows: number,
   surface: 'terminal' | 'desktop' = 'terminal',
-): Promise<{ lines: string[]; titles: string[]; ui: any }> {
+): Promise<{ rows: string[]; lines: string[]; titles: string[]; ui: any }> {
   await start($, surface)
   await $.command.run({ command: 'progress' })
   const ui = await $.ui.mount({
@@ -148,9 +163,10 @@ export async function mountPane(
     surface,
     props: { title: 'Progress', isFocused: false, bodyColumns: cols, placement: 'dock', scroll: { offset: 0, bodyRows: rows }, view: {} },
   })
-  const lines = await readLines(ui)
+  const rows_ = await readRows(ui)
+  const lines = rows_.filter(r => /^[╭│╰].*[╮│╯]$/.test(r))
   const titles = lines.filter(l => l.startsWith('╭')).map(l => /^╭─┐(.*?)┌/.exec(l)?.[1] ?? '')
-  return { lines, titles, ui }
+  return { rows: rows_, lines, titles, ui }
 }
 
 export const plan = (title: string, more: object = {}) => JSON.stringify({ title, status: 'running', ...more })
