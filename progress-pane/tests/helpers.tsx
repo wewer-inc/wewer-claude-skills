@@ -2,6 +2,7 @@
 // makes, so each test states only what it is about. Sample data only.
 
 export const HOME = '/home/u'
+const started = new WeakSet<object>()
 export const SESSIONS = `${HOME}/.claude/progress/sessions`
 
 export const LINUX_OUT =
@@ -18,12 +19,16 @@ export type SetupOptions = {
   env?: Record<string, string>
   // Answers process.run with this stdout (exit code 0); throw to fail the run.
   run?: (argv: readonly string[]) => string
+  // What session.surfaces answers; default: the surface given, else none.
+  surfaces?: string[]
 }
 
 const dirOf = (p: string) => p.slice(0, p.lastIndexOf('/'))
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1)
 
-export function setup(on: any, opts: SetupOptions = {}): { files: Files; session: { id: string } } {
+export type Setup = { files: Files; session: { id: string }; tools: any[]; removed: string[] }
+
+export function setup(on: any, opts: SetupOptions = {}): Setup {
   const files: Files = new Map()
   for (const [path, f] of Object.entries(opts.files ?? {})) {
     files.set(path, typeof f === 'string' ? { text: f, mtimeMs: Date.now() - 120000 } : f)
@@ -31,8 +36,11 @@ export function setup(on: any, opts: SetupOptions = {}): { files: Files; session
   const session = { id: opts.id ?? 'S' }
   const env: Record<string, string> = opts.env ?? { HOME }
   const missing = (path: string) => ({ deny: `ENOENT: no such file, ${path}` })
+  const tools: any[] = []
+  const removed: string[] = []
 
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
+  on('session.attach', (_: unknown, e: any) => ({ clientId: e.clientId }))
   on('session.id', () => ({ value: session.id }))
   on('session.info', () => ({ value: { transcriptPath: '', platform: opts.platform ?? 'linux' } }))
   on('env.get', (_: unknown, e: any) => ({ value: env[e.name] }))
@@ -57,6 +65,7 @@ export function setup(on: any, opts: SetupOptions = {}): { files: Files; session
     return { value }
   })
   on('fs.remove', (_: unknown, e: any) => {
+    removed.push(e.path)
     files.delete(e.path)
     return { value: undefined }
   })
@@ -87,10 +96,30 @@ export function setup(on: any, opts: SetupOptions = {}): { files: Files; session
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('clock.every', () => ({ value: undefined }))
   on('command.register', () => ({ value: { command: 'progress' } }))
-  return { files, session }
+  on('tool.register', (_: unknown, e: any) => {
+    tools.push(e)
+    return { value: { tool: `mcp__progress-pane__${e.name}` } }
+  })
+  const surface = opts.surface === undefined ? 'terminal' : opts.surface
+  on('session.surfaces', () => ({ value: opts.surfaces ?? (surface ? [surface] : []) }))
+  return { files, session, tools, removed }
 }
 
-const started = new WeakSet<object>()
+export const PROGRESS = 'mcp__progress-pane__progress'
+
+// The pane's lines as now drawn, for a pane already mounted.
+export async function readLines(ui: any): Promise<string[]> {
+  const nodes = await ui.findAll({ type: 'Text', text: /^[╭│╰].*[╮│╯]$/ })
+  return nodes.map((n: any) => n.text ?? '')
+}
+
+// Starts the session once (as mountPane does) without mounting the pane.
+export async function start($: any, surface: 'terminal' | 'desktop' | null = 'terminal', isInteractive = true): Promise<void> {
+  if (started.has($)) return
+  started.add($)
+  await $.session.start({ cwd: `${HOME}/work/app`, surface, isInteractive })
+}
+
 
 // Starts the session once, refreshes the snapshot through /progress, then
 // mounts the pane at the given body size.
@@ -100,10 +129,7 @@ export async function mountPane(
   rows: number,
   surface: 'terminal' | 'desktop' = 'terminal',
 ): Promise<{ lines: string[]; titles: string[]; ui: any }> {
-  if (!started.has($)) {
-    started.add($)
-    await $.session.start({ cwd: `${HOME}/work/app`, surface, isInteractive: true })
-  }
+  await start($, surface)
   await $.command.run({ command: 'progress' })
   const ui = await $.ui.mount({
     plugin: 'progress-pane',
@@ -112,8 +138,7 @@ export async function mountPane(
     surface,
     props: { title: 'Progress', isFocused: false, bodyColumns: cols, placement: 'dock', scroll: { offset: 0, bodyRows: rows }, view: {} },
   })
-  const nodes = await ui.findAll({ type: 'Text', text: /^[╭│╰].*[╮│╯]$/ })
-  const lines: string[] = nodes.map((n: any) => n.text ?? '')
+  const lines = await readLines(ui)
   const titles = lines.filter(l => l.startsWith('╭')).map(l => /^╭─┐(.*?)┌/.exec(l)?.[1] ?? '')
   return { lines, titles, ui }
 }

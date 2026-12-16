@@ -1,22 +1,28 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Meter, Progress } from '../types'
+import type { Meter, Progress, ProgressUpdate } from '../types'
 import { BG, C, drawPane } from './draw'
-import { configRoot, planFile, readPlan, sessionsDir } from './store'
+import { applyUpdate, configRoot, isEmptyUpdate, planFile, pruneOld, readPlan, sessionsDir, summarize, writeSerial } from './store'
 import { clamp, parseSystem, SYSTEM_SH } from './system'
+import { PROGRESS_TOOL } from './tools'
 
 // progress-pane 2.0: a side pane per session. It shows this session's plan,
 // read from <config root>/progress/sessions/<session id>.json, plus the
 // session's usage and the machine's load. With no plan file, only the session
-// and system boxes are drawn.
+// and system boxes are drawn. Claude keeps the plan current through the
+// `progress` tool, which the pane serves itself.
 
 const PANE = 'progress-pane'
 const TITLE = 'Progress'
 const snap = atom({ plugin: 'progress-pane', key: 'snap' } as const, null, { shape: 'snap-2' })
 
+async function sessionPlanFile($: EngineInterface): Promise<string> {
+  return planFile(sessionsDir(await configRoot($)), await $.session.id())
+}
+
 async function findPlan($: EngineInterface): Promise<{ file: string; progress: Progress | null; savedAt: number }> {
-  const file = planFile(sessionsDir(await configRoot($)), await $.session.id())
+  const file = await sessionPlanFile($)
   const { progress, savedAt } = await readPlan($, file)
   return { file, progress, savedAt }
 }
@@ -57,14 +63,59 @@ async function sample($: EngineInterface): Promise<void> {
   await update($, snap, () => ({ progress, file, savedAt, checkedAt: Date.now(), system, session, cost }))
 }
 
+// Tools go only to sessions something draws for: a headless run has no pane.
+let toolsRegistered = false
+async function registerTools($: EngineInterface): Promise<void> {
+  if (toolsRegistered) return
+  toolsRegistered = true
+  try {
+    await $.tool.register(PROGRESS_TOOL)
+  } catch {
+    toolsRegistered = false
+  }
+}
+
+// Background work: a failure here (a session ending mid-sample) is dropped.
+const quiet = (p: Promise<unknown>) => void p.catch(() => undefined)
+
+const UNREADABLE = 'The plan file is unreadable. Call again with reset: true and the full plan.'
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'progress', description: 'Open the progress pane' })
-    void sample($)
-    $.clock.every(3000, () => void sample($))
-    void $.ui.open({ id: PANE, title: TITLE, backgroundColor: BG })
+    if (e.surface !== null || (await $.session.surfaces()).length > 0) await registerTools($)
+    await pruneOld($, sessionsDir(await configRoot($)), Date.now()).catch(() => 0)
+    quiet(sample($))
+    $.clock.every(3000, () => quiet(sample($)))
+    quiet($.ui.open({ id: PANE, title: TITLE, backgroundColor: BG }))
     return next(e)
+  })
+
+  on('session.attach', async ($, e, next) => {
+    await registerTools($)
+    return next(e)
+  })
+
+  // The model's `progress` calls, answered here: no permission prompt.
+  on('tool.call', { tool: 'mcp__progress-pane__progress' }, async ($, e) => {
+    const { tool: _tool, tool_use_id: _id, agentId, requestMeta: _meta, consent: _consent, ...input } = e as Record<string, unknown>
+    if (agentId) return { deny: 'Only the main conversation updates the progress pane.' }
+    const file = await sessionPlanFile($)
+    if (isEmptyUpdate(input)) {
+      const { progress } = await readPlan($, file)
+      return { result: progress ? JSON.stringify(progress) : 'No plan yet.' }
+    }
+    return writeSerial(async () => {
+      const cur = await readPlan($, file)
+      if (cur.isCorrupt && input.reset !== true) return { deny: UNREADABLE }
+      const r = applyUpdate(cur.progress, input as ProgressUpdate, new Date())
+      if ('error' in r) return { deny: r.error }
+      await $.fs.write(file, JSON.stringify(r.plan, null, 2))
+      const at = Date.now()
+      const s = await update($, snap, prev => (prev ? { ...prev, progress: r.plan, file, savedAt: at, checkedAt: at } : prev))
+      if (!s) quiet(sample($))
+      return { result: summarize(r.plan) }
+    })
   })
 
   on('command.run', { command: 'progress' }, async $ => {

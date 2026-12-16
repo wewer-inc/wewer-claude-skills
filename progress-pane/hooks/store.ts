@@ -187,3 +187,32 @@ export function summarize(p: Progress): string {
   parts.push(q ? `${q} open question${q === 1 ? '' : 's'}` : 'no open questions')
   return `Progress updated: ${parts.join(', ')}.`
 }
+
+// ---- writes ------------------------------------------------------------------
+
+// One write at a time, so parallel tool calls each read the other's result.
+let chain: Promise<unknown> = Promise.resolve()
+export function writeSerial<T>(fn: () => Promise<T>): Promise<T> {
+  const run = chain.then(fn, fn)
+  chain = run.catch(() => undefined)
+  return run
+}
+
+// Deletes session plans untouched for maxAgeMs. Answers how many it deleted.
+export async function pruneOld($: EngineInterface, dir: string, nowMs: number, maxAgeMs = 30 * 86_400_000): Promise<number> {
+  let n = 0
+  try {
+    for (const f of await $.fs.list(dir)) {
+      if (f.kind !== 'file' || !f.name.endsWith('.json') || nowMs - f.mtimeMs <= maxAgeMs) continue
+      try {
+        await $.fs.remove(`${dir}/${f.name}`)
+        n++
+      } catch {
+        // another session may have taken it
+      }
+    }
+  } catch {
+    // no sessions folder yet
+  }
+  return n
+}
