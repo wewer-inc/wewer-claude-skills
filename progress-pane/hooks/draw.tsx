@@ -132,7 +132,10 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
   // Right-aligned value after a left part, filling the inner width.
   const lr = (left: Seg[], right: Seg[]): Seg[] => {
     const gap = inner - len(left) - len(right)
-    return gap >= 1 ? [...left, { t: ' '.repeat(gap) }, ...right] : fitSegs([...left, { t: ' ' }, ...right], inner)
+    if (gap >= 1) return [...left, { t: ' '.repeat(gap) }, ...right]
+    // Too long: the left part is cut, never the value on the right.
+    const room = inner - len(right) - 1
+    return room >= 1 ? [...fitSegs(left, room), { t: ' ' }, ...right] : fitSegs(right, inner)
   }
   // A bar of cells, coloured by each cell's position (btop style).
   const bar = (f: number, w: number, ramp: readonly string[]): Seg[] => {
@@ -213,6 +216,8 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
         prio: 90,
       })
       const bw = Math.max(5, Math.min(10, Math.floor(inner / 4)))
+      // Tasks belong to the whole plan: their line goes under the first active phase.
+      let tasksShown = false
       for (const ph of phases) {
         const f = ph.total ? ph.done / ph.total : 0
         const active = f > 0 && f < 1
@@ -220,7 +225,8 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
         const icon = f >= 1 ? '✔ ' : active ? '▶ ' : '  '
         const label = fitSegs([{ t: icon, c: col }, { t: ph.name, c: f === 0 ? C.dim : C.text, b: active }], inner - bw - 6)
         plan.rows.push({ segs: [...label, { t: ' ' }, ...bar(f, bw, active ? RAMP_LOAD : [col]), { t: pct(f).padStart(5), c: col }], prio: active ? 92 : 86 })
-        if (active && items.length) {
+        if (active && items.length && !tasksShown) {
+          tasksShown = true
           const cur = items.find(t => t.status === 'active')
           plan.rows.push({
             segs: [
@@ -341,12 +347,13 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
     const order = [...panels].filter(pn => !pn.keep).sort((a, b) => a.prio - b.prio)
     while (height() > rows && order.length) order.shift()!.rows = []
     // Still too tall (a tiny pane): kept boxes give up rows too, lowest first,
-    // and a box left empty goes. The plan's title row is the last to go.
+    // and of equals the last (question 1 stays before question 30); a box
+    // left empty goes. The plan's title row is the last to go.
     while (height() > rows) {
       let worst: { pn: Panel; i: number } | null = null
       for (const pn of panels) {
         pn.rows.forEach((r, i) => {
-          if (!worst || r.prio < worst.pn.rows[worst.i]!.prio) worst = { pn, i }
+          if (!worst || r.prio <= worst.pn.rows[worst.i]!.prio) worst = { pn, i }
         })
       }
       if (!worst) {

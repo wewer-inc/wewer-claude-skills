@@ -91,7 +91,8 @@ async function sample($: EngineInterface): Promise<void> {
       const label = rl.kind === 'five_hour' ? '5h limit' : rl.kind === 'seven_day' ? '7d limit' : rl.kind
       session.push({ label, used: clamp(rl.percentUsed / 100), detail: `${Math.round(rl.percentUsed)}%` })
     }
-    if (u.cost) cost = `$${u.cost.usd.toFixed(2)}${u.cost.hasUnknownPrice ? '+' : ''}`
+    // The engine's figure is a local estimate, not billing: shown as ~$.
+    if (u.cost) cost = `~$${u.cost.usd.toFixed(2)}${u.cost.hasUnknownPrice ? '+' : ''}`
   } catch {
     // usage is best effort
   }

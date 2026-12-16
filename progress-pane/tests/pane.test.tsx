@@ -105,3 +105,63 @@ test('open questions says none when empty, and macOS meters parse', async ($, on
   expect(qi > ai).toBe(true)
   await ui.unmount()
 })
+
+test('long title keeps the percentage', async ($, on) => {
+  setup(on, { files: planFiles({ ...snapValue.progress, title: 'A'.repeat(200) }) })
+  const { lines, ui } = await mountPane($, 30, 24)
+  const row = lines.find(l => l.includes('AAAA'))!
+  expect(/\d+% │$/.test(row)).toBe(true)
+  expect([...row].length).toBe(30)
+  await ui.unmount()
+})
+
+test('tasks line shows once, under the first active phase', async ($, on) => {
+  const phases = [
+    { name: 'One', done: 1, total: 2 },
+    { name: 'Two', done: 1, total: 3 },
+  ]
+  const items = [
+    { id: '1', name: 'Alpha', status: 'done' },
+    { id: '2', name: 'Beta', status: 'active' },
+  ]
+  setup(on, { files: planFiles({ title: 'P', phases, tasks: { heading: 'h', items } }) })
+  const { lines, ui } = await mountPane($, 44, 40)
+  const at = lines.findIndex(l => l.includes(' tasks'))
+  expect(lines.filter(l => l.includes(' tasks')).length).toBe(1)
+  expect(lines[at - 1]!.includes('One')).toBe(true)
+  await ui.unmount()
+})
+
+const extreme = {
+  ...snapValue.progress,
+  title: 'T'.repeat(200),
+  waiting: Array.from({ length: 30 }, (_, i) => `Question ${i + 1} ${'q'.repeat(80)}`),
+  tasks: { heading: 'h', items: Array.from({ length: 300 }, (_, i) => ({ id: String(i + 1), name: 'x'.repeat(60), status: i === 150 ? 'active' : 'todo' })) },
+  notes: Array.from({ length: 20 }, () => 'n'.repeat(90)),
+  log: Array.from({ length: 20 }, (_, i) => ({ at: '10:00', text: `${i} ${'l'.repeat(90)}` })),
+}
+for (const surface of ['terminal', 'desktop'] as const) {
+  test(`extreme content fits 30x12 on ${surface}`, async ($, on) => {
+    setup(on, { files: planFiles(extreme) })
+    const { rows, lines, ui } = await mountPane($, 30, 12, surface)
+    expect(rows.length <= 12).toBe(true)
+    for (const t of lines) expect([...t].length).toBe(30)
+    expect(lines.some(l => /\d+%/.test(l))).toBe(true)
+    await ui.unmount()
+  })
+}
+
+test('cost is marked an estimate', async ($, on) => {
+  setup(on, {})
+  const { lines, ui } = await mountPane($, 44, 40)
+  expect(lines.some(l => l.includes('~$12.34'))).toBe(true)
+  await ui.unmount()
+})
+
+test('a short pane keeps the first open questions', async ($, on) => {
+  setup(on, { files: planFiles(extreme) })
+  const { lines, ui } = await mountPane($, 30, 12)
+  expect(lines.some(l => l.startsWith('│ 1. Question 1 '))).toBe(true)
+  expect(lines.some(l => l.includes('30. Question 30'))).toBe(false)
+  await ui.unmount()
+})
