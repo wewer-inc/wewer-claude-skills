@@ -8,7 +8,7 @@ import { BG, C, drawPane } from './draw'
 import { DEFAULTS, readSettings, savedText, settingsUpdate, SETTINGS_TOOL } from './settings'
 import { applyUpdate, classifySwap, configRoot, isEmptyUpdate, movePlan, planFile, pruneOld, readPlan, sessionsDir, summarize, writeSerial } from './store'
 import { clamp, sampleSystem } from './system'
-import { PROGRESS_TOOL } from './tools'
+import { desktopSection, PROGRESS_TOOL } from './tools'
 
 // progress-pane 2.0: a side pane per session. It shows this session's plan,
 // read from <config root>/progress/sessions/<session id>.json, plus the
@@ -17,6 +17,8 @@ import { PROGRESS_TOOL } from './tools'
 // `progress` tool, which the pane serves itself.
 
 const PANE = 'progress-pane'
+// How the engine lists the pane's progress tool to the model.
+const PROGRESS_NAME = 'mcp__progress-pane__progress'
 const TITLE = 'Progress'
 const snap = atom({ plugin: 'progress-pane', key: 'snap' } as const, null, { shape: 'snap-2' })
 // The desktop app's checklist, copied from its own tool's calls.
@@ -163,7 +165,7 @@ export const register: Register = (on, options) => {
   }).catch(($, e, next) => next(e))
 
   // The model's `progress` calls, answered here: no permission prompt.
-  on('tool.call', { tool: 'mcp__progress-pane__progress' }, async ($, e) => {
+  on('tool.call', { tool: PROGRESS_NAME }, async ($, e) => {
     const { tool: _tool, tool_use_id: _id, agentId, requestMeta: _meta, consent: _consent, ...input } = e as Record<string, unknown>
     if (agentId) return { deny: 'Only the main conversation updates the progress pane.' }
     const file = await sessionPlanFile($)
@@ -199,6 +201,14 @@ export const register: Register = (on, options) => {
     }
     return { result: savedText(u.set) }
   }).catch(() => ({ deny: 'The progress pane could not save the setting. Try again.' }))
+
+  // Where the desktop app's task list is offered beside the pane's tool, say
+  // what each keeps. Nowhere else: the terminal's prompt stays as it is.
+  on('prompt.compose', async ($, e, next) => {
+    const r = await next(e)
+    if (!e.tools.includes(APP_CHECKLIST) || !e.tools.includes(PROGRESS_NAME)) return r
+    return { sections: [...r.sections, desktopSection(APP_CHECKLIST, PROGRESS_NAME)] }
+  }).catch(($, e, next) => next(e))
 
   // The desktop app's checklist: every call goes through untouched; once the
   // app has taken it, the pane copies it.

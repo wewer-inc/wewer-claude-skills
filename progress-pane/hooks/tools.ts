@@ -74,3 +74,13 @@ This tool replaces any older instruction to write progress JSON files yourself.`
     },
   },
 }
+
+// In the desktop app, which keeps its own task list, this tells Claude what
+// each one is for, so the pane's plan holds what the app's list does not.
+export const desktopSection = (checklistTool: string, progressTool: string) =>
+  ({
+    id: 'progress-pane:desktop',
+    scope: 'session',
+    text: `# Progress pane and the app's task list
+The progress pane beside the chat and the app's task list (\`${checklistTool}\`) have separate jobs. Keep the task list for the steps of the current request, as the app asks. Use \`${progressTool}\` for work that spans several requests: its phases, what comes next and the questions waiting on the user, updated at milestones, not at every step. A request finished in one turn needs no pane plan.`,
+  }) as const
