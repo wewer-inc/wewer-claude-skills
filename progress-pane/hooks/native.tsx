@@ -21,8 +21,9 @@ const STATUS = {
   idle: { icon: '○', label: 'Idle', color: MUTED },
 } as const
 
-// A hand-edited plan may hold control characters: a run of them reads as one space.
-const clean = (s: string) => s.replace(/[\x00-\x1f\x7f]+/g, ' ')
+// A hand-edited plan may hold control characters, C1 ones from a misread
+// encoding included: a run of them reads as one space.
+const clean = (s: string) => s.replace(/[\x00-\x1f\x7f-\x9f]+/g, ' ')
 
 export type NativeView = View & { placement?: string }
 type El = { Box: any; Text: any; Progress: any }
@@ -110,7 +111,7 @@ export function drawNative(el: El, s: Snapshot, list: Checklist | null, view: Na
       )
     }
     const figure = f.phases.length ? `${f.doneCount} of ${f.phases.length} phases` : `${f.tdone} of ${f.items.length} tasks`
-    return <Progress label={title || 'Plan'} value={f.progress} valueText={`${figure} · ${pct(f.progress)}`} color={PLAN_BAR} />
+    return <Progress label={title.trim() || 'Plan'} value={f.progress} valueText={`${figure} · ${pct(f.progress)}`} color={PLAN_BAR} />
   }
 
   // ---- widget: the minimized pane --------------------------------------------

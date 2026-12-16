@@ -63,7 +63,7 @@ In the terminal the pane never scrolls. When space runs short it drops the least
 
 ### In the desktop app
 
-In the Code tab of the Claude desktop app, the pane is drawn in the app's own style: its font, sizes and background, with text in your theme's colors, so it follows light and dark mode. The section labels and the red-to-yellow bars keep the pane's colors. The plan shows as the app's own progress bar.
+In the Code tab of the Claude desktop app, the pane is drawn in the app's own style: its font, sizes and background, with text in your theme's colors, so it follows light and dark mode. The section labels and the red-to-yellow bars keep the pane's colors. The plan shows its title and how far along it is over a slim progress bar.
 
 The app keeps a checklist of the current request's steps under Claude's latest message. The pane shows a copy of it under the plan, so one glance covers both: the plan for the whole session, and the steps of the request in hand.
 

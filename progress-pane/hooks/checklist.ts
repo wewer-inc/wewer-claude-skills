@@ -12,7 +12,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const isStep = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1
 
 function readItems(v: unknown): Checklist['items'] | null {
-  if (!Array.isArray(v) || !v.length) return null
+  if (!Array.isArray(v)) return null
   const items: Checklist['items'] = []
   for (const it of v) {
     if (!isRecord(it) || typeof it.content !== 'string' || !STATUSES.includes(it.status as Status)) return null
@@ -30,6 +30,8 @@ export function applyChecklist(cur: Checklist | null, input: unknown): Checklist
   if (input.items !== undefined) {
     const items = readItems(input.items)
     if (!items) return cur
+    // An empty list is the app's list cleared.
+    if (!items.length) return null
     return { intro: typeof input.intro === 'string' ? input.intro : '', items }
   }
   if (!cur) return cur

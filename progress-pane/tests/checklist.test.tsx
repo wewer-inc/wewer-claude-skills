@@ -109,3 +109,20 @@ test('open plan opens the pane on a checklist', { options: { open: 'plan' } }, a
   await $.tool.call({ tool: APP_CHECKLIST, advance: true } as never)
   expect(opened.length).toBe(1)
 })
+
+test('an empty list clears the checklist', () => {
+  expect(applyChecklist(applyChecklist(null, LIST), { intro: '', items: [] })).toBe(null)
+})
+
+test('a new prompt clears the checklist, a dropped one keeps it', async ($, on) => {
+  setup(on, { id: 'S1', surface: 'desktop' })
+  const list = watch(on)
+  app(on)
+  on('prompt.submit', (_: unknown, e: any) => (e.text === 'drop me' ? { drop: 'Not now.' } : { text: e.text }))
+  await start($, 'desktop')
+  await $.tool.call({ tool: APP_CHECKLIST, ...LIST } as never)
+  await $.prompt.submit({ text: 'drop me' } as never)
+  expect(list.value.items.length).toBe(4)
+  await $.prompt.submit({ text: 'Next request' } as never)
+  expect(list.value).toBe(null)
+})

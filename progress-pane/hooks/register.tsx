@@ -4,7 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Meter, Progress, ProgressUpdate, Settings } from '../types'
 import { sampleChanges } from './changes'
 import { APP_CHECKLIST, applyChecklist } from './checklist'
-import { BG, C, drawPane } from './draw'
+import { C, drawPane } from './draw'
 import { drawNative } from './native'
 import { DEFAULTS, readSettings, savedText, settingsUpdate, SETTINGS_TOOL } from './settings'
 import { applyUpdate, classifySwap, configRoot, isEmptyUpdate, movePlan, planFile, pruneOld, readPlan, sessionsDir, summarize, writeSerial } from './store'
@@ -31,11 +31,9 @@ const quiet = (p: Promise<unknown>) => void p.catch(() => undefined)
 // Read from options each time the module loads; a settings change reloads it.
 let settings: Settings = DEFAULTS
 
-// The terminal pane paints its own black; the desktop app's keeps the app's.
-async function openPane($: EngineInterface) {
-  const onTerminal = (await $.session.surfaces()).includes('terminal')
-  return $.ui.open({ id: PANE, title: TITLE, ...(onTerminal ? { backgroundColor: BG } : {}) })
-}
+// No background of the pane's own: the terminal drawing paints its black
+// over the body, and the desktop app keeps the app's, whichever joins when.
+const openPane = ($: EngineInterface) => $.ui.open({ id: PANE, title: TITLE })
 
 // With open: plan, the pane opens the first time this session has a plan
 // (or the desktop app's checklist).
@@ -213,6 +211,14 @@ export const register: Register = (on, options) => {
     const r = await next(e)
     if (!e.tools.includes(APP_CHECKLIST) || !e.tools.includes(PROGRESS_NAME)) return r
     return { sections: [...r.sections, desktopSection(APP_CHECKLIST, PROGRESS_NAME)] }
+  }).catch(($, e, next) => next(e))
+
+  // The app's checklist belongs to the latest message: a new prompt starts
+  // without one, as the app's does.
+  on('prompt.submit', async ($, e, next) => {
+    const r = await next(e)
+    if (r.drop === undefined && (await read($, checklist))) await update($, checklist, () => null)
+    return r
   }).catch(($, e, next) => next(e))
 
   // The desktop app's checklist: every call goes through untouched; once the

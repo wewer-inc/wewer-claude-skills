@@ -214,16 +214,34 @@ test('extreme content on desktop', async ($, on) => {
   await ui.unmount()
 })
 
-test('a desktop-only session opens without a background', async ($, on) => {
-  const { opened } = setup(on, { surface: 'desktop' })
+test('a blank title or stray control codes never blank the pane', async ($, on) => {
+  const C1 = '\u0085'
+  setup(on, { files: files({ ...PLAN, title: ' ', phases: [{ name: `Core${C1}features`, done: 1, total: 2 }], waiting: [`Ready${C1}?`] }), surface: 'desktop' })
+  on('tool.call', { tool: APP_CHECKLIST }, () => ({ result: 'List updated.' }))
   await start($, 'desktop')
-  expect(opened.length).toBe(1)
-  expect(opened[0].backgroundColor).toBe(undefined)
+  await $.tool.call({ tool: APP_CHECKLIST, intro: `Go${C1}`, items: [{ content: `Step${C1}one`, status: 'in_progress' }] } as never)
+  const { tree, all, ui } = await desk($)
+  for (const t of ['Core features', 'Ready ?', 'Step one', 'System']) expect([t, all.includes(t)]).toEqual([t, true])
+  expect(strings(tree).some(s => /[\x80-\x9f]/.test(s))).toBe(false)
+  await ui.unmount()
 })
 
-test('a terminal session opens with the pane background', async ($, on) => {
-  const { opened } = setup(on, { surface: 'terminal' })
-  await start($, 'terminal')
-  expect(opened.length).toBe(1)
-  expect(opened[0].backgroundColor).toBe(BG)
+// The background is drawn, not set when the pane opens: a desktop client can
+// join a terminal session later, and must get the app's own background.
+for (const surfaces of [['desktop'], ['terminal'], ['terminal', 'desktop']]) {
+  test(`the pane opens with no background of its own (${surfaces.join(' + ')})`, async ($, on) => {
+    const { opened } = setup(on, { surface: surfaces[0] as never, surfaces })
+    await start($, surfaces[0] as never)
+    expect(opened.length).toBe(1)
+    expect(opened[0].backgroundColor).toBe(undefined)
+  })
+}
+
+test('the terminal pane paints its black over the whole body', async ($, on) => {
+  setup(on, { surface: 'terminal' })
+  const { ui } = await mountPane($, 44, 30)
+  const root = await ui.drawn()
+  expect(root.props.backgroundColor).toBe(BG)
+  expect(root.props.minHeight).toBe(30)
+  await ui.unmount()
 })

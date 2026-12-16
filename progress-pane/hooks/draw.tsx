@@ -36,7 +36,7 @@ export const pct = (f: number) => `${Math.round(clamp(f) * 100)}%`
 
 // Control characters a hand-edited plan may hold: each drawn as one space,
 // so a line break can't split a row and the widths stay as measured.
-const CTRL = /[\x00-\x1f\x7f]/g
+const CTRL = /[\x00-\x1f\x7f-\x9f]/g
 
 export function ago(saved: number, now: number): string {
   if (!saved) return ''
@@ -377,7 +377,7 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
     out.push(draw(bottom(pn)))
   }
   return (
-    <Box flexDirection="column" backgroundColor={BG} mono>
+    <Box flexDirection="column" backgroundColor={BG} mono minHeight={view.rows || undefined}>
       {out as never}
     </Box>
   )

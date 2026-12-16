@@ -155,3 +155,12 @@ test('a plan with only a title shows no percentage', async ($, on) => {
   expect(/\d+%/.test(lines.find(l => l.includes('Just a title'))!)).toBe(false)
   await ui.unmount()
 })
+
+test('stray control codes never reach the terminal', async ($, on) => {
+  setup(on, { files: planFiles({ ...snapValue.progress, title: 'Build\u0085now', waiting: ['Ready\u009b?'] }) })
+  const { lines, ui } = await mountPane($, 44, 60)
+  expect(lines.some(l => l.includes('Build now'))).toBe(true)
+  expect(lines.some(l => l.includes('Ready ?'))).toBe(true)
+  expect(lines.some(l => /[\x80-\x9f]/.test(l))).toBe(false)
+  await ui.unmount()
+})
