@@ -110,6 +110,7 @@ Each plugin is versioned on its own, and every release is tagged `<plugin>--v<ve
 │   ├── tests/               # Its tests
 │   └── README.md            # Install, usage and configuration
 ├── assets/                  # Screenshots for the READMEs, kept out of plugin installs
+├── docs/                    # Design docs for upcoming versions
 ├── CLAUDE.md                # Conventions and release steps for maintainers and AI agents
 ├── SECURITY.md              # How to report a vulnerability
 ├── LICENSE
