@@ -202,8 +202,8 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
     }
   }
 
-  // --- open questions: always shown, last, even when there are none ------
-  {
+  // --- open questions: only with a plan; "none" when there are none -------
+  if (p) {
     const qs = p?.waiting ?? []
     panels.push({
       title: 'open questions',
@@ -215,19 +215,6 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
       keep: true,
     })
   }
-  if (!p) {
-    panels.unshift({
-      title: 'plan',
-      right: statusSegs,
-      rows: [
-        { segs: [{ t: 'No plan file for this project', c: C.dim }], prio: 99 },
-        { segs: [{ t: s.file.replace(/^.*\/progress\//, '~/.claude/progress/'), c: C.dim }], prio: 98 },
-      ],
-      prio: 100,
-      keep: true,
-    })
-  }
-
   const meters = (ms: Meter[], prioOf: (m: Meter, i: number) => number): Row[] => {
     const lw = Math.max(4, ...ms.map(m => m.label.length))
     const dw = Math.max(4, ...ms.map(m => m.detail.length))

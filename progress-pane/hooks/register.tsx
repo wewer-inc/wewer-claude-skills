@@ -3,61 +3,22 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Meter, Progress } from '../types'
 import { BG, C, drawPane } from './draw'
+import { configRoot, planFile, readPlan, sessionsDir } from './store'
 import { clamp, parseSystem, SYSTEM_SH } from './system'
 
-// The pane reads ~/.claude/progress/<project-slug>.json, where the slug is the
-// session's project root with every "/" turned into "-" (the same name Claude
-// uses for the project's folder under ~/.claude/projects). Claude keeps that
-// file current; the pane only reads it.
+// progress-pane 2.0: a side pane per session. It shows this session's plan,
+// read from <config root>/progress/sessions/<session id>.json, plus the
+// session's usage and the machine's load. With no plan file, only the session
+// and system boxes are drawn.
 
 const PANE = 'progress-pane'
 const TITLE = 'Progress'
-const snap = atom({ plugin: 'progress-pane', key: 'snap' } as const, null, { shape: 'snap-1' })
-
-function slugFor(root: string): string {
-  return root.replace(/[^A-Za-z0-9]/g, '-')
-}
-
-
-function ancestors(dir: string): string[] {
-  const out: string[] = []
-  let d = dir.replace(/\/+$/, '')
-  while (d && d !== '/') {
-    out.push(d)
-    d = d.slice(0, d.lastIndexOf('/'))
-  }
-  return out
-}
-
-// ~/.claude/progress, from HOME (not from the mod's own folder, which can be a
-// link under a session's dev-mods folder).
-let progressDir = ''
-async function progressBase($: EngineInterface): Promise<string> {
-  if (!progressDir) {
-    const r = await $.process.run(['sh', '-c', 'printf %s "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"'], { timeoutMs: 2000 })
-    progressDir = `${r.stdout.trim()}/progress`
-  }
-  return progressDir
-}
+const snap = atom({ plugin: 'progress-pane', key: 'snap' } as const, null, { shape: 'snap-2' })
 
 async function findPlan($: EngineInterface): Promise<{ file: string; progress: Progress | null; savedAt: number }> {
-  const base = await progressBase($)
-  const root = await $.session.root()
-  const cwd = await $.session.cwd()
-  const tried = new Set<string>()
-  for (const dir of [...ancestors(root), ...ancestors(cwd)]) {
-    const file = `${base}/${slugFor(dir)}.json`
-    if (tried.has(file)) continue
-    tried.add(file)
-    try {
-      const st = await $.fs.stat(file)
-      const progress = JSON.parse(await $.fs.read(file)) as Progress
-      return { file, progress, savedAt: st.mtimeMs }
-    } catch {
-      // try the next folder up
-    }
-  }
-  return { file: `${base}/${slugFor(root)}.json`, progress: null, savedAt: 0 }
+  const file = planFile(sessionsDir(await configRoot($)), await $.session.id())
+  const { progress, savedAt } = await readPlan($, file)
+  return { file, progress, savedAt }
 }
 
 async function sample($: EngineInterface): Promise<void> {
