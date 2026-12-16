@@ -6,6 +6,17 @@
 
 **Out of scope:** vulnerabilities in Claude Code itself. Report those to [Anthropic](https://www.anthropic.com/responsible-disclosure-policy).
 
+## How we check our code
+
+Before every release, each plugin goes through:
+
+- its own tests, and Claude Code's plugin validation;
+- a TypeScript type-check in strict mode;
+- [gitleaks](https://github.com/gitleaks/gitleaks) over the whole history, for secrets;
+- [Semgrep](https://semgrep.dev) static analysis with its TypeScript, JavaScript, Node.js, security-audit and secrets rules.
+
+GitHub's secret scanning and push protection run on every push. The plugins have no third-party dependencies, so there is no supply chain to audit: they run only on Claude Code's own runtime.
+
 ## Supported versions
 
 Only the latest release of each plugin receives fixes.

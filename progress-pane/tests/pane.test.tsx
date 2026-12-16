@@ -1,5 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
+import { mountPane, SESSIONS, setup } from './helpers'
+
 const snapValue = {
   progress: {
     title: 'Sample project',
@@ -39,58 +41,28 @@ const snapValue = {
   cost: '$12.34',
 }
 
-for (const [cols, rows] of [[44, 60], [44, 30], [44, 16], [30, 24], [36, 22]] as const) {
-  test(`fits ${cols}x${rows}`, async ($, on) => {
-    on('command.register', () => ({ value: { command: 'progress' } }))
-    on('ui.open', () => ({ value: { isPlaced: true } }))
-    on('clock.every', () => ({ value: undefined }))
-    on('session.start', (_, e) => ({ cwd: e.cwd }))
-    on('session.root', () => ({ value: '/mnt/d/proj' }))
-    on('session.cwd', () => ({ value: '/mnt/d/proj/sub' }))
-    on('fs.stat', () => ({ value: { mtimeMs: Date.now() - 120000, size: 1, kind: 'file', isLink: false } }))
-    on('fs.read', () => ({ value: JSON.stringify(snapValue.progress) }))
-    on('process.run', () => ({ value: { exitCode: 0, stdout: 'cpu  100 0 100 800 0 0 0 0\n@@MemTotal: 49331692 kB\nMemAvailable: 34144108 kB\nSwapTotal: 12582912 kB\nSwapFree: 12000000 kB\n@@Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/sdc 1055762868 69671080 932388316 7% /', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
-    on('session.usage', () => ({ value: { startedAt: 0, context: { tokens: 412000, window: 1000000, percent: 41 }, rateLimits: [{ kind: 'five_hour', percentUsed: 23 }], cost: { usd: 12.34 } } }))
-    await $.session.start({ cwd: '/mnt/d/proj', surface: 'terminal', isInteractive: true })
-    await $.command.run({ command: 'progress' } as never)
-    const ui = await $.ui.mount({
-      plugin: 'progress-pane',
-      component: 'Pane',
-      requestId: 'progress-pane',
-      surface: 'terminal',
-      props: { title: 'Progress', isFocused: false, bodyColumns: cols, placement: 'dock', scroll: { offset: 0, bodyRows: rows }, view: {} },
-    } as never)
-    const lines = await ui.findAll({ type: 'Text', text: /^[╭│╰].*[╮│╯]$/ })
-    const texts = lines.map(l => l.text ?? '')
-    expect(texts.length <= rows).toBe(true)
-    for (const t of texts) expect([...t].length).toBe(cols)
-    await ui.unmount()
-  })
+const planFiles = (p: object) => ({ [`${SESSIONS}/S.json`]: JSON.stringify(p) })
+
+const SIZES = [[44, 60], [44, 30], [44, 16], [30, 24], [36, 22]] as const
+
+// The desktop app draws natively (native.test.tsx); these are the terminal's.
+for (const surface of ['terminal'] as const) {
+  for (const [cols, rows] of SIZES) {
+    test(`fits ${cols}x${rows} on ${surface}`, async ($, on) => {
+      setup(on, { files: planFiles(snapValue.progress) })
+      const { lines, ui } = await mountPane($, cols, rows, surface)
+      expect(lines.length <= rows).toBe(true)
+      for (const t of lines) expect([...t].length).toBe(cols)
+      await ui.unmount()
+    })
+  }
 }
 
 const MAC_OUT = 'cpupct 7\n@@MemTotal: 16777216 kB\nMemAvailable: 4960000 kB\nSwapTotal: 2097152 kB\nSwapFree: 1048064 kB\n@@Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk3s1 488245288 200000000 280000000 42% /'
 
-test('open questions stays shown when empty, and macOS meters parse', async ($, on) => {
-  on('command.register', () => ({ value: { command: 'progress' } }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
-  on('clock.every', () => ({ value: undefined }))
-  on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('session.root', () => ({ value: '/Users/x/proj' }))
-  on('session.cwd', () => ({ value: '/Users/x/proj' }))
-  on('fs.stat', () => ({ value: { mtimeMs: Date.now(), size: 1, kind: 'file', isLink: false } }))
-  on('fs.read', () => ({ value: JSON.stringify({ ...snapValue.progress, waiting: [] }) }))
-  on('process.run', () => ({ value: { exitCode: 0, stdout: MAC_OUT, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
-  on('session.usage', () => ({ value: { startedAt: 0, context: { tokens: 1000, window: 200000, percent: 1 }, rateLimits: [], cost: { usd: 0.5 } } }))
-  await $.session.start({ cwd: '/Users/x/proj', surface: 'terminal', isInteractive: true })
-  await $.command.run({ command: 'progress' } as never)
-  const ui = await $.ui.mount({
-    plugin: 'progress-pane',
-    component: 'Pane',
-    requestId: 'progress-pane',
-    surface: 'terminal',
-    props: { title: 'Progress', isFocused: false, bodyColumns: 44, placement: 'dock', scroll: { offset: 0, bodyRows: 60 }, view: {} },
-  } as never)
-  const texts = (await ui.findAll({ type: 'Text', text: /^[╭│╰].*[╮│╯]$/ })).map(l => l.text ?? '')
+test('open questions says none when empty, and macOS meters parse', async ($, on) => {
+  setup(on, { files: planFiles({ ...snapValue.progress, waiting: [] }), platform: 'macos', run: () => MAC_OUT })
+  const { lines: texts, ui } = await mountPane($, 44, 60)
   const all = texts.join('\n')
   expect(all.includes('open questions')).toBe(true)
   expect(all.includes('Nothing waiting on you')).toBe(true)
@@ -101,5 +73,94 @@ test('open questions stays shown when empty, and macOS meters parse', async ($, 
   const qi = texts.findIndex(t => t.includes('open questions'))
   const ai = texts.findIndex(t => t.includes('activity'))
   expect(qi > ai).toBe(true)
+  await ui.unmount()
+})
+
+test('long title keeps the percentage', async ($, on) => {
+  setup(on, { files: planFiles({ ...snapValue.progress, title: 'A'.repeat(200) }) })
+  const { lines, ui } = await mountPane($, 30, 24)
+  const row = lines.find(l => l.includes('AAAA'))!
+  expect(/\d+% │$/.test(row)).toBe(true)
+  expect([...row].length).toBe(30)
+  await ui.unmount()
+})
+
+test('tasks line shows once, under the first active phase', async ($, on) => {
+  const phases = [
+    { name: 'One', done: 1, total: 2 },
+    { name: 'Two', done: 1, total: 3 },
+  ]
+  const items = [
+    { id: '1', name: 'Alpha', status: 'done' },
+    { id: '2', name: 'Beta', status: 'active' },
+  ]
+  setup(on, { files: planFiles({ title: 'P', phases, tasks: { heading: 'h', items } }) })
+  const { lines, ui } = await mountPane($, 44, 40)
+  const at = lines.findIndex(l => l.includes(' tasks'))
+  expect(lines.filter(l => l.includes(' tasks')).length).toBe(1)
+  expect(lines[at - 1]!.includes('One')).toBe(true)
+  await ui.unmount()
+})
+
+const extreme = {
+  ...snapValue.progress,
+  title: 'T'.repeat(200),
+  waiting: Array.from({ length: 30 }, (_, i) => `Question ${i + 1} ${'q'.repeat(80)}`),
+  tasks: { heading: 'h', items: Array.from({ length: 300 }, (_, i) => ({ id: String(i + 1), name: 'x'.repeat(60), status: i === 150 ? 'active' : 'todo' })) },
+  notes: Array.from({ length: 20 }, () => 'n'.repeat(90)),
+  log: Array.from({ length: 20 }, (_, i) => ({ at: '10:00', text: `${i} ${'l'.repeat(90)}` })),
+}
+for (const surface of ['terminal'] as const) {
+  test(`extreme content fits 30x12 on ${surface}`, async ($, on) => {
+    setup(on, { files: planFiles(extreme) })
+    const { rows, lines, ui } = await mountPane($, 30, 12, surface)
+    expect(rows.length <= 12).toBe(true)
+    for (const t of lines) expect([...t].length).toBe(30)
+    expect(lines.some(l => /\d+%/.test(l))).toBe(true)
+    await ui.unmount()
+  })
+}
+
+test('cost is marked an estimate', async ($, on) => {
+  setup(on, {})
+  const { lines, ui } = await mountPane($, 44, 40)
+  expect(lines.some(l => l.includes('~$12.34'))).toBe(true)
+  await ui.unmount()
+})
+
+test('a short pane keeps the first open questions', async ($, on) => {
+  setup(on, { files: planFiles(extreme) })
+  const { lines, ui } = await mountPane($, 30, 12)
+  expect(lines.some(l => l.startsWith('│ 1. Question 1 '))).toBe(true)
+  expect(lines.some(l => l.includes('30. Question 30'))).toBe(false)
+  await ui.unmount()
+})
+
+test('a plan with tasks and no phases shows task progress', async ($, on) => {
+  const items = [
+    { id: '1', name: 'Repro', status: 'done' },
+    { id: '2', name: 'Fix', status: 'active' },
+    { id: '3', name: 'Test', status: 'todo' },
+  ]
+  setup(on, { files: planFiles({ title: 'Fix login bug', tasks: { heading: 'h', items } }) })
+  const { lines, ui } = await mountPane($, 44, 30)
+  expect(lines.find(l => l.includes('Fix login bug'))!.includes('33%')).toBe(true)
+  expect(lines.some(l => l.includes('1/3 tasks') && l.includes('2 Fix'))).toBe(true)
+  await ui.unmount()
+})
+
+test('a plan with only a title shows no percentage', async ($, on) => {
+  setup(on, { files: planFiles({ title: 'Just a title' }) })
+  const { lines, ui } = await mountPane($, 44, 30)
+  expect(/\d+%/.test(lines.find(l => l.includes('Just a title'))!)).toBe(false)
+  await ui.unmount()
+})
+
+test('stray control codes never reach the terminal', async ($, on) => {
+  setup(on, { files: planFiles({ ...snapValue.progress, title: 'Build\u0085now', waiting: ['Ready\u009b?'] }) })
+  const { lines, ui } = await mountPane($, 44, 60)
+  expect(lines.some(l => l.includes('Build now'))).toBe(true)
+  expect(lines.some(l => l.includes('Ready ?'))).toBe(true)
+  expect(lines.some(l => /[\x80-\x9f]/.test(l))).toBe(false)
   await ui.unmount()
 })
