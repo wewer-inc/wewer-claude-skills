@@ -156,7 +156,7 @@ export function setup(on: any, opts: SetupOptions = {}): Setup {
 export const PROGRESS = 'mcp__progress-pane__progress'
 export const SETTINGS = 'mcp__progress-pane__pane_settings'
 
-const textOf = (n: any): string => (typeof n === 'string' ? n : (n?.children ?? []).map(textOf).join(''))
+export const textOf = (n: any): string => (typeof n === 'string' ? n : (n?.children ?? []).map(textOf).join(''))
 
 // Every row the pane draws, top to bottom: the path line and each box's lines.
 export async function readRows(ui: any): Promise<string[]> {
@@ -184,10 +184,11 @@ export async function mountPane(
   cols: number,
   rows: number,
   surface: 'terminal' | 'desktop' = 'terminal',
+  placement = 'dock',
 ): Promise<{ rows: string[]; lines: string[]; titles: string[]; ui: any }> {
   await start($, surface)
   await $.command.run({ command: 'progress' })
-  return mountOnly($, cols, rows, surface)
+  return mountOnly($, cols, rows, surface, placement)
 }
 
 // Mounts the pane on a surface without refreshing the snapshot first.
@@ -196,13 +197,14 @@ export async function mountOnly(
   cols: number,
   rows: number,
   surface: 'terminal' | 'desktop' = 'terminal',
+  placement = 'dock',
 ): Promise<{ rows: string[]; lines: string[]; titles: string[]; ui: any }> {
   const ui = await $.ui.mount({
     plugin: 'progress-pane',
     component: 'Pane',
     requestId: 'progress-pane',
     surface,
-    props: { title: 'Progress', isFocused: false, bodyColumns: cols, placement: 'dock', scroll: { offset: 0, bodyRows: rows }, view: {} },
+    props: { title: 'Progress', isFocused: false, bodyColumns: cols, placement, scroll: { offset: 0, bodyRows: rows }, view: {} },
   })
   const rows_ = await readRows(ui)
   const lines = rows_.filter(r => /^[╭│╰].*[╮│╯]$/.test(r))

@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { mountOnly, mountPane, SESSIONS, setup } from './helpers'
+import { mountPane, SESSIONS, setup } from './helpers'
 
 const snapValue = {
   progress: {
@@ -45,7 +45,8 @@ const planFiles = (p: object) => ({ [`${SESSIONS}/S.json`]: JSON.stringify(p) })
 
 const SIZES = [[44, 60], [44, 30], [44, 16], [30, 24], [36, 22]] as const
 
-for (const surface of ['terminal', 'desktop'] as const) {
+// The desktop app draws natively (native.test.tsx); these are the terminal's.
+for (const surface of ['terminal'] as const) {
   for (const [cols, rows] of SIZES) {
     test(`fits ${cols}x${rows} on ${surface}`, async ($, on) => {
       setup(on, { files: planFiles(snapValue.progress) })
@@ -56,37 +57,6 @@ for (const surface of ['terminal', 'desktop'] as const) {
     })
   }
 }
-
-for (const [cols, rows] of SIZES) {
-  test(`desktop rows match terminal rows at ${cols}x${rows}`, async ($, on) => {
-    setup(on, { files: planFiles(snapValue.progress) })
-    const term = await mountPane($, cols, rows, 'terminal')
-    await term.ui.unmount()
-    const desk = await mountOnly($, cols, rows, 'desktop')
-    expect(desk.rows).toEqual(term.rows)
-    await desk.ui.unmount()
-  })
-}
-
-// Printable ASCII and the box lines every monospaced face has.
-const SAFE = /^[\x20-\x7e─│┌┐└┘·]$/
-const count = (n: any, ok: (n: any) => boolean): number =>
-  typeof n === 'string' ? 0 : (ok(n) ? 1 : 0) + (n?.children ?? []).reduce((k: number, c: any) => k + count(c, ok), 0)
-
-test('risky glyphs sit in one-cell boxes on desktop, terminal rows untouched', async ($, on) => {
-  setup(on, { files: planFiles(snapValue.progress) })
-  const term = await mountPane($, 44, 60, 'terminal')
-  const risky = [...term.rows.join('')].filter(ch => !SAFE.test(ch))
-  expect(risky.length > 0).toBe(true)
-  const isCell = (n: any) => n.type === 'Box' && n.props?.width === 1
-  expect(count(await term.ui.drawn(), isCell)).toBe(0)
-  await term.ui.unmount()
-  const desk = await mountOnly($, 44, 60, 'desktop')
-  const tree = await desk.ui.drawn()
-  expect(tree.props.mono).toBe(true)
-  expect(count(tree, isCell)).toBe(risky.length)
-  await desk.ui.unmount()
-})
 
 const MAC_OUT = 'cpupct 7\n@@MemTotal: 16777216 kB\nMemAvailable: 4960000 kB\nSwapTotal: 2097152 kB\nSwapFree: 1048064 kB\n@@Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk3s1 488245288 200000000 280000000 42% /'
 
@@ -140,7 +110,7 @@ const extreme = {
   notes: Array.from({ length: 20 }, () => 'n'.repeat(90)),
   log: Array.from({ length: 20 }, (_, i) => ({ at: '10:00', text: `${i} ${'l'.repeat(90)}` })),
 }
-for (const surface of ['terminal', 'desktop'] as const) {
+for (const surface of ['terminal'] as const) {
   test(`extreme content fits 30x12 on ${surface}`, async ($, on) => {
     setup(on, { files: planFiles(extreme) })
     const { rows, lines, ui } = await mountPane($, 30, 12, surface)

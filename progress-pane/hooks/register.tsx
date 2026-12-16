@@ -5,6 +5,7 @@ import type { Meter, Progress, ProgressUpdate, Settings } from '../types'
 import { sampleChanges } from './changes'
 import { APP_CHECKLIST, applyChecklist } from './checklist'
 import { BG, C, drawPane } from './draw'
+import { drawNative } from './native'
 import { DEFAULTS, readSettings, savedText, settingsUpdate, SETTINGS_TOOL } from './settings'
 import { applyUpdate, classifySwap, configRoot, isEmptyUpdate, movePlan, planFile, pruneOld, readPlan, sessionsDir, summarize, writeSerial } from './store'
 import { clamp, sampleSystem } from './system'
@@ -30,15 +31,19 @@ const quiet = (p: Promise<unknown>) => void p.catch(() => undefined)
 // Read from options each time the module loads; a settings change reloads it.
 let settings: Settings = DEFAULTS
 
-const openPane = ($: EngineInterface) => $.ui.open({ id: PANE, title: TITLE, backgroundColor: BG })
+// The terminal pane paints its own black; the desktop app's keeps the app's.
+async function openPane($: EngineInterface) {
+  const onTerminal = (await $.session.surfaces()).includes('terminal')
+  return $.ui.open({ id: PANE, title: TITLE, ...(onTerminal ? { backgroundColor: BG } : {}) })
+}
 
 // With open: plan, the pane opens the first time this session has a plan
 // (or the desktop app's checklist).
 let planOpened = false
-function openForPlan($: EngineInterface, progress: unknown): void {
+async function openForPlan($: EngineInterface, progress: unknown): Promise<void> {
   if (settings.open !== 'plan' || planOpened || !progress) return
   planOpened = true
-  quiet(openPane($))
+  await openPane($).catch(() => undefined)
 }
 
 async function sessionPlanFile($: EngineInterface): Promise<string> {
@@ -185,7 +190,7 @@ export const register: Register = (on, options) => {
       const at = Date.now()
       const s = await update($, snap, prev => (prev ? { ...prev, progress: r.plan, file, savedAt: at, checkedAt: at } : prev))
       if (!s) quiet(sample($))
-      openForPlan($, r.plan)
+      await openForPlan($, r.plan)
       return { result: summarize(r.plan) }
     })
   }).catch(() => ({ deny: 'The progress pane could not save the plan. Try again.' }))
@@ -218,7 +223,7 @@ export const register: Register = (on, options) => {
       const { tool: _tool, tool_use_id: _id, agentId, requestMeta: _meta, consent: _consent, ...input } = e as Record<string, unknown>
       if (!agentId) {
         const list = await update($, checklist, cur => applyChecklist(cur, input))
-        openForPlan($, list)
+        await openForPlan($, list)
       }
     }
     return r
@@ -241,6 +246,8 @@ export const register: Register = (on, options) => {
     const el = $.ui.resolve(e)
     const s = await read($, snap)
     if (!s) return <el.Text color={C.dim}>Loading…</el.Text>
-    return drawPane(el, s, { cols: e.props.bodyColumns, rows: e.props.scroll?.bodyRows ?? 0, surface: e.surface, settings })
+    const view = { cols: e.props.bodyColumns, rows: e.props.scroll?.bodyRows ?? 0, surface: e.surface, settings }
+    if (e.surface === 'desktop') return drawNative(el as never, s, await read($, checklist), { ...view, placement: e.props.placement })
+    return drawPane(el, s, view)
   })
 }

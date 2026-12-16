@@ -1,4 +1,4 @@
-import type { Meter, Settings, Snapshot } from '../types'
+import type { Meter, Progress, Settings, Snapshot } from '../types'
 import { shortPath } from './pathline'
 import { clamp } from './system'
 
@@ -22,7 +22,7 @@ export const C = {
   warn: '#ffb02e',
   ask: '#ff4d3a',
 } as const
-const RAMP_LOAD = ['#a8201a', '#c8321c', '#e0481e', '#ee6a1f', '#f48c22', '#f8ad28', '#fbcb33', '#fde24a'] as const
+export const RAMP_LOAD = ['#a8201a', '#c8321c', '#e0481e', '#ee6a1f', '#f48c22', '#f8ad28', '#fbcb33', '#fde24a'] as const
 const RAMP_PLAN = RAMP_LOAD
 
 const STATUS = {
@@ -32,20 +32,33 @@ const STATUS = {
   idle: { icon: '○', label: 'Idle', color: '#5a5a5a' },
 } as const
 
-const pct = (f: number) => `${Math.round(clamp(f) * 100)}%`
+export const pct = (f: number) => `${Math.round(clamp(f) * 100)}%`
 
-// Glyphs every monospaced face has: printable ASCII and the plain box lines.
-const SAFE = /^[\x20-\x7e─│┌┐└┘·]$/
 // Control characters a hand-edited plan may hold: each drawn as one space,
 // so a line break can't split a row and the widths stay as measured.
 const CTRL = /[\x00-\x1f\x7f]/g
 
-function ago(saved: number, now: number): string {
+export function ago(saved: number, now: number): string {
   if (!saved) return ''
   const mins = Math.max(0, Math.floor((now - saved) / 60000))
   if (mins < 1) return 'just now'
   if (mins < 60) return `${mins}m ago`
   return `${Math.floor(mins / 60)}h ${mins % 60}m ago`
+}
+
+// What a plan adds up to: its weighted progress, phases done, and tasks.
+// Progress comes from the phases; a plan with only tasks counts its tasks,
+// and a plan with neither has none.
+export function planFacts(p: Progress) {
+  const phases = p.phases ?? []
+  const tw = phases.reduce((a, ph) => a + (ph.weight ?? 1), 0) || 1
+  const overall = phases.reduce((a, ph) => a + (ph.weight ?? 1) * (ph.total ? ph.done / ph.total : 0), 0) / tw
+  const doneCount = phases.filter(ph => ph.total && ph.done >= ph.total).length
+  const items = p.tasks?.items ?? []
+  const tdone = items.filter(t => t.status === 'done').length
+  const progress = phases.length ? overall : items.length ? tdone / items.length : null
+  const cur = items.find(t => t.status === 'active')
+  return { phases, overall, doneCount, items, tdone, progress, cur }
 }
 
 // Draws the whole pane body as rows of character art. The caller passes the
@@ -87,51 +100,16 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
     if (left > 0) out.push({ t: ' '.repeat(left) })
     return out
   }
-  // The terminal draws a row as one Text. The desktop app draws it on its
-  // monospaced face, and puts each glyph that face may lack in a one-cell Box,
-  // so a fallback font's width can't shift the row.
-  const desktop = view.surface === 'desktop'
-  const draw = (segs: Seg[]) => {
-    if (!desktop) {
-      return (
-        <Text wrap="truncate-end">
-          {segs.map(g => (
-            <Text color={g.c} bold={g.b}>
-              {g.t.replace(CTRL, ' ')}
-            </Text>
-          ))}
+  // Each row is one Text. (The desktop app draws natively: native.tsx.)
+  const draw = (segs: Seg[]) => (
+    <Text wrap="truncate-end">
+      {segs.map(g => (
+        <Text color={g.c} bold={g.b}>
+          {g.t.replace(CTRL, ' ')}
         </Text>
-      )
-    }
-    const kids: unknown[] = []
-    for (const g of segs) {
-      let run = ''
-      const flush = () => {
-        if (run) kids.push(<Text color={g.c} bold={g.b}>{run}</Text>)
-        run = ''
-      }
-      for (const ch of g.t.replace(CTRL, ' ')) {
-        if (SAFE.test(ch)) {
-          run += ch
-          continue
-        }
-        flush()
-        kids.push(
-          <Box width={1}>
-            <Text color={g.c} bold={g.b}>
-              {ch}
-            </Text>
-          </Box>,
-        )
-      }
-      flush()
-    }
-    return (
-      <Box flexDirection="row" height={1}>
-        {kids as never}
-      </Box>
-    )
-  }
+      ))}
+    </Text>
+  )
   // Right-aligned value after a left part, filling the inner width.
   const lr = (left: Seg[], right: Seg[]): Seg[] => {
     const gap = inner - len(left) - len(right)
@@ -191,17 +169,7 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
   const statusSegs: Seg[] = [{ t: `${st.icon} ${st.label}`, c: st.color, b: true }]
 
   if (p) {
-    const phases = p.phases ?? []
-    const tw = phases.reduce((a, ph) => a + (ph.weight ?? 1), 0) || 1
-    const overall = phases.reduce((a, ph) => a + (ph.weight ?? 1) * (ph.total ? ph.done / ph.total : 0), 0) / tw
-    const doneCount = phases.filter(ph => ph.total && ph.done >= ph.total).length
-
-    const items = p.tasks?.items ?? []
-    const tdone = items.filter(t => t.status === 'done').length
-    // Progress comes from the phases; a plan with only tasks counts its tasks,
-    // and a plan with neither shows no percentage.
-    const progress = phases.length ? overall : items.length ? tdone / items.length : null
-    const cur = items.find(t => t.status === 'active')
+    const { phases, overall, doneCount, items, tdone, progress, cur } = planFacts(p)
     const tasksRow = (): Seg[] => [
       { t: '  └ ', c: C.border },
       { t: `${tdone}/${items.length} tasks`, c: C.good, b: true },
