@@ -66,3 +66,9 @@ test('a 28x6 pane with a question still fits, plan title kept', async ($, on) =>
   for (const r of rows) expect([...r].length <= 28).toBe(true)
   expect(rows.join('\n').includes('Plan Q')).toBe(true)
 })
+
+test('a plan of the wrong shape draws no plan boxes, meters still drawn', async ($, on) => {
+  setup(on, { id: 'W', files: { [`${SESSIONS}/W.json`]: '{"title":"x","phases":"oops"}' } })
+  const { titles } = await mountPane($, 44, 30)
+  expect(titles).toEqual(['session', 'system'])
+})

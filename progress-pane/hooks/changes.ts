@@ -1,47 +1,41 @@
-import type { EngineInterface } from 'claude-code'
+import type { EngineInterface, VcsDiffResult, VcsStatusResult } from 'claude-code'
 
 import type { Changes } from '../types'
 
-// The changes box: files not committed and commits not pushed, from git.
+// The changes box: files not committed and commits not pushed. The engine
+// answers, through vcs.status and vcs.diff, only for the trusted workspace's
+// repository; the pane never runs git itself, so a repository's own config
+// can't make it run anything.
 
-export function parseChanges(porcelain: string, numstat: string, unpushed: string): Changes {
-  const files = porcelain.split('\n').filter(l => /^[12u?] /.test(l)).length
+// Null when the engine can't say (no repository, not trusted, git missing).
+export function toChanges(status: VcsStatusResult, diff: VcsDiffResult): Changes | null {
+  if (!status.changes) return null
   let added = 0
   let removed = 0
-  for (const l of numstat.split('\n')) {
-    const [a = '', r = ''] = l.split('\t')
-    if (/^\d+$/.test(a)) added += Number(a)
-    if (/^\d+$/.test(r)) removed += Number(r)
+  for (const f of diff.files ?? []) {
+    added += f.added
+    removed += f.removed
   }
-  const n = Number(unpushed.trim())
-  return { files, added, removed, unpushed: Number.isFinite(n) && n > 0 ? n : 0 }
+  return { files: status.changes.length, added, removed, unpushed: status.unpublished }
 }
 
-const GIT_TIMEOUT = 2000
+const UNKNOWN_DIFF: VcsDiffResult = { unknown: null }
 
-async function git($: EngineInterface, cwd: string, args: string[]): Promise<string | null> {
-  try {
-    const r = await $.process.run(['git', '-C', cwd, ...args], { timeoutMs: GIT_TIMEOUT })
-    return r.exitCode === 0 ? r.stdout : null
-  } catch {
-    return null
-  }
-}
-
-// One git refresh at a time: a call while one runs gets that one's answer.
+// One refresh at a time: a call while one runs gets that one's answer.
 let inflight: Promise<Changes | null> | null = null
 
-// Null when git is missing, the folder is no repository, or status fails.
 export function sampleChanges($: EngineInterface, cwd: string): Promise<Changes | null> {
   inflight ??= (async () => {
     try {
-      const status = await git($, cwd, ['status', '--porcelain=v2'])
-      if (status === null) return null
-      const [numstat, unpushed] = await Promise.all([
-        git($, cwd, ['diff', 'HEAD', '--numstat']),
-        git($, cwd, ['rev-list', '--count', 'HEAD', '--not', '--remotes']),
-      ])
-      return parseChanges(status, numstat ?? '', unpushed ?? '')
+      const wc = await $.vcs.detect({ path: cwd })
+      if (!wc) return null
+      const status = await $.vcs.status({ path: wc.root, vcs: wc.vcs })
+      if (!status.changes) return null
+      // No commit yet, or a system with no diff: lines count as 0.
+      const diff = await $.vcs.diff({ path: wc.root, vcs: wc.vcs, base: 'head', isStatOnly: true }).catch(() => UNKNOWN_DIFF)
+      return toChanges(status, diff)
+    } catch {
+      return null
     } finally {
       inflight = null
     }

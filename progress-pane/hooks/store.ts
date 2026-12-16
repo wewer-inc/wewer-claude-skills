@@ -19,6 +19,11 @@ export function planFile(dir: string, id: string): string {
   return `${dir}/${id}.json`
 }
 
+// Only a missing path means "no plan". A plan that is there but can't be read
+// (a lock, a deny rule, the read cap) or isn't a plan is corrupt: the tool then
+// refuses until a reset, so an update never writes over a plan it never saw.
+const isMissing = (err: unknown) => /failed: ENOENT$/.test(err instanceof Error ? err.message : String(err))
+
 export async function readPlan(
   $: EngineInterface,
   file: string,
@@ -26,18 +31,39 @@ export async function readPlan(
   let savedAt: number
   let text: string
   try {
-    savedAt = (await $.fs.stat(file)).mtimeMs
+    const st = await $.fs.stat(file)
+    if (st.kind !== 'file') return { progress: null, savedAt: 0, isCorrupt: true }
+    savedAt = st.mtimeMs
     text = await $.fs.read(file)
-  } catch {
-    return { progress: null, savedAt: 0, isCorrupt: false }
+  } catch (err) {
+    return { progress: null, savedAt: 0, isCorrupt: !isMissing(err) }
   }
   try {
     const progress = JSON.parse(text) as unknown
-    if (!progress || typeof progress !== 'object' || Array.isArray(progress)) return { progress: null, savedAt, isCorrupt: true }
-    return { progress: progress as Progress, savedAt, isCorrupt: false }
+    return isPlan(progress) ? { progress, savedAt, isCorrupt: false } : { progress: null, savedAt, isCorrupt: true }
   } catch {
     return { progress: null, savedAt, isCorrupt: true }
   }
+}
+
+// The shape the pane draws and the tool patches; a hand edit can break it.
+function isPlan(v: unknown): v is Progress {
+  const opt = (x: unknown, ok: (x: unknown) => boolean) => x === undefined || ok(x)
+  const list = (ok: (x: unknown) => boolean) => (x: unknown) => Array.isArray(x) && x.every(ok)
+  const phase = (p: unknown) => isObj(p) && isStr(p.name) && isNum(p.done) && isNum(p.total) && opt(p.weight, isNum) && opt(p.note, isStr)
+  const task = (t: unknown) => isObj(t) && isStr(t.id) && isStr(t.name) && isStr(t.status)
+  const entry = (l: unknown) => isObj(l) && isStr(l.text) && opt(l.at, isStr)
+  return (
+    isObj(v) &&
+    isStr(v.title) &&
+    opt(v.status, isStr) &&
+    opt(v.phases, list(phase)) &&
+    opt(v.tasks, t => isObj(t) && opt(t.heading, isStr) && list(task)(t.items)) &&
+    ['now', 'next', 'started'].every(k => opt(v[k], isStr)) &&
+    opt(v.notes, list(isStr)) &&
+    opt(v.waiting, list(isStr)) &&
+    opt(v.log, list(entry))
+  )
 }
 
 // ---- plan updates ------------------------------------------------------------
@@ -199,11 +225,16 @@ export function writeSerial<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 // Deletes session plans untouched for maxAgeMs. Answers how many it deleted.
-export async function pruneOld($: EngineInterface, dir: string, nowMs: number, maxAgeMs = 30 * 86_400_000): Promise<number> {
+// Removes plans untouched for 30 days, never the running session's own (a
+// resume after a month keeps it), and temp files a cut-off write left behind.
+const TMP_AGE = 3_600_000
+export async function pruneOld($: EngineInterface, dir: string, nowMs: number, keepId: string, maxAgeMs = 30 * 86_400_000): Promise<number> {
   let n = 0
   try {
     for (const f of await $.fs.list(dir)) {
-      if (f.kind !== 'file' || !f.name.endsWith('.json') || nowMs - f.mtimeMs <= maxAgeMs) continue
+      if (f.kind !== 'file' || f.name === `${keepId}.json`) continue
+      const age = nowMs - f.mtimeMs
+      if (f.name.endsWith('.json') ? age <= maxAgeMs : !f.name.endsWith('.json.tmp') || age <= TMP_AGE) continue
       try {
         await $.fs.remove(`${dir}/${f.name}`)
         n++
@@ -233,13 +264,13 @@ export function classifySwap(e: { id?: string; messages?: readonly { handle?: un
   return m.some(r => r.handle !== undefined) ? 'branch' : 'carry'
 }
 
-// Moves or copies the plan to the id now bound. Never overwrites a plan the
-// new id already has; a clear or a resume leaves both alone.
+// Copies the plan to the id now bound, and keeps the old one: a resume of the
+// old session still finds it, and a swap read wrong loses nothing. Never
+// overwrites a plan the new id already has; a clear or a resume copies none.
 export async function movePlan($: EngineInterface, dir: string, kind: SwapKind, fromId: string, toId: string): Promise<void> {
   if (fromId === toId || kind === 'clear' || kind === 'resume') return
   const from = planFile(dir, fromId)
   const to = planFile(dir, toId)
   if (!(await $.fs.exists(from)) || (await $.fs.exists(to))) return
-  if (kind === 'carry') await $.fs.rename(from, to)
-  else await $.fs.copy(from, to)
+  await $.fs.copy(from, to)
 }

@@ -24,12 +24,27 @@ export type SetupOptions = {
   // The session's folder (default ~/work/app) and its git branch (default: no repo).
   cwd?: string
   branch?: string | null
+  // Paths whose read fails although the file exists (a lock, a deny rule).
+  unreadable?: string[]
+  // What vcs.status and vcs.diff answer; default: unknown.
+  vcsStatus?: () => unknown
+  vcsDiff?: () => unknown
 }
 
 const dirOf = (p: string) => p.slice(0, p.lastIndexOf('/'))
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1)
 
-export type Setup = { files: Files; session: { id: string }; tools: any[]; removed: string[]; opened: any[]; configSets: any[]; runs: string[][] }
+export type Setup = {
+  files: Files
+  session: { id: string }
+  tools: any[]
+  removed: string[]
+  opened: any[]
+  configSets: any[]
+  runs: string[][]
+  writes: string[]
+  vcsCalls: string[]
+}
 
 export function setup(on: any, opts: SetupOptions = {}): Setup {
   const files: Files = new Map()
@@ -38,18 +53,29 @@ export function setup(on: any, opts: SetupOptions = {}): Setup {
   }
   const session = { id: opts.id ?? 'S' }
   const env: Record<string, string> = opts.env ?? { HOME }
-  const missing = (path: string) => ({ deny: `ENOENT: no such file, ${path}` })
+  // As the engine words it: " failed: ENOENT" last, for a missing path only.
+  const missing = (path: string) => ({ deny: `${path} failed: ENOENT` })
   const tools: any[] = []
   const removed: string[] = []
   const opened: any[] = []
   const configSets: any[] = []
   const runs: string[][] = []
+  const writes: string[] = []
+  const vcsCalls: string[] = []
 
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
   on('session.attach', (_: unknown, e: any) => ({ clientId: e.clientId }))
   on('session.id', () => ({ value: session.id }))
   on('session.cwd', () => ({ value: opts.cwd ?? `${HOME}/work/app` }))
   // vcs.detect is answered with its own result: the working copy, or null.
+  on('vcs.status', () => {
+    vcsCalls.push('status')
+    return opts.vcsStatus ? opts.vcsStatus() : { unknown: 'not in tests' }
+  })
+  on('vcs.diff', () => {
+    vcsCalls.push('diff')
+    return opts.vcsDiff ? opts.vcsDiff() : { unknown: null }
+  })
   on('vcs.detect', (_: unknown, e: any) =>
     opts.branch ? { vcs: 'git', root: e.path, mainRoot: null, revision: null, branch: opts.branch, defaultBranch: 'main', remote: null } : null,
   )
@@ -60,11 +86,13 @@ export function setup(on: any, opts: SetupOptions = {}): Setup {
     return f ? { value: { mtimeMs: f.mtimeMs, size: f.text.length, kind: 'file', isLink: false } } : missing(e.path)
   })
   on('fs.read', (_: unknown, e: any) => {
+    if (opts.unreadable?.includes(e.path)) return { deny: `EBUSY: resource busy or locked, ${e.path}` }
     const f = files.get(e.path)
     return f ? { value: f.text } : missing(e.path)
   })
   on('fs.exists', (_: unknown, e: any) => ({ value: files.has(e.path) }))
   on('fs.write', (_: unknown, e: any) => {
+    writes.push(e.path)
     files.set(e.path, { text: e.text, mtimeMs: Date.now() })
     return { value: undefined }
   })
@@ -122,7 +150,7 @@ export function setup(on: any, opts: SetupOptions = {}): Setup {
   })
   const surface = opts.surface === undefined ? 'terminal' : opts.surface
   on('session.surfaces', () => ({ value: opts.surfaces ?? (surface ? [surface] : []) }))
-  return { files, session, tools, removed, opened, configSets, runs }
+  return { files, session, tools, removed, opened, configSets, runs, writes, vcsCalls }
 }
 
 export const PROGRESS = 'mcp__progress-pane__progress'

@@ -129,7 +129,7 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'progress', description: 'Open the progress pane' })
     if (e.surface !== null || (await $.session.surfaces()).length > 0) await registerTools($)
-    await pruneOld($, sessionsDir(await configRoot($)), Date.now()).catch(() => 0)
+    await pruneOld($, sessionsDir(await configRoot($)), Date.now(), await $.session.id()).catch(() => 0)
     quiet(sample($))
     $.clock.every(3000, () => quiet(sample($)))
     if (settings.open === 'always') quiet(openPane($))
@@ -162,16 +162,19 @@ export const register: Register = (on, options) => {
     const { tool: _tool, tool_use_id: _id, agentId, requestMeta: _meta, consent: _consent, ...input } = e as Record<string, unknown>
     if (agentId) return { deny: 'Only the main conversation updates the progress pane.' }
     const file = await sessionPlanFile($)
-    if (isEmptyUpdate(input)) {
-      const { progress } = await readPlan($, file)
-      return { result: progress ? JSON.stringify(progress) : 'No plan yet.' }
-    }
     return writeSerial(async () => {
       const cur = await readPlan($, file)
+      if (isEmptyUpdate(input)) {
+        if (cur.isCorrupt) return { deny: UNREADABLE }
+        return { result: cur.progress ? JSON.stringify(cur.progress) : 'No plan yet.' }
+      }
       if (cur.isCorrupt && input.reset !== true) return { deny: UNREADABLE }
       const r = applyUpdate(cur.progress, input as ProgressUpdate, new Date())
       if ('error' in r) return { deny: r.error }
-      await $.fs.write(file, JSON.stringify(r.plan, null, 2))
+      // Written whole, then moved over the plan in one step: a write cut off
+      // leaves the old plan, never half of the new one.
+      await $.fs.write(`${file}.tmp`, JSON.stringify(r.plan, null, 2))
+      await $.fs.rename(`${file}.tmp`, file)
       const at = Date.now()
       const s = await update($, snap, prev => (prev ? { ...prev, progress: r.plan, file, savedAt: at, checkedAt: at } : prev))
       if (!s) quiet(sample($))

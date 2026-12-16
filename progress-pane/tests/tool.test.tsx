@@ -119,3 +119,46 @@ test('prune deletes only files older than 30 days', async ($, on) => {
   await start($)
   expect(removed).toEqual([`${SESSIONS}/old.json`])
 })
+
+const UNREADABLE = 'The plan file is unreadable. Call again with reset: true and the full plan.'
+
+test('a plan file that cannot be read is refused, never replaced', async ($, on) => {
+  const stored = plan('Stored', { now: 'n', phases: [{ name: 'A', done: 1, total: 2 }] })
+  const { files } = setup(on, { id: 'S1', files: { [FILE]: stored }, unreadable: [FILE] })
+  await start($)
+  expect(denyText(await call($, { title: 'New', log: 'x' }))).toBe(UNREADABLE)
+  expect(denyText(await call($, {}))).toBe(UNREADABLE)
+  expect(files.get(FILE)!.text).toBe(stored)
+})
+
+for (const bad of ['{"title":"x","phases":"oops"}', '{"title":5}', '{"title":"x","tasks":{"heading":"h"}}', '[1,2]']) {
+  test(`a plan of the wrong shape is refused until reset: ${bad}`, async ($, on) => {
+    const { files } = setup(on, { id: 'S1', files: { [FILE]: bad } })
+    await start($)
+    expect(denyText(await call($, { task: [{ id: '1', name: 'One' }] }))).toBe(UNREADABLE)
+    expect(files.get(FILE)!.text).toBe(bad)
+    expect(String((await call($, { reset: true, title: 'Fresh' })).result).startsWith('Progress updated:')).toBe(true)
+  })
+}
+
+test('writes go through a temp file and leave none behind', async ($, on) => {
+  const { files, writes } = setup(on, { id: 'S1' })
+  await start($)
+  await call($, { title: 'Build' })
+  expect(writes).toEqual([`${FILE}.tmp`])
+  expect(files.has(`${FILE}.tmp`)).toBe(false)
+  expect(JSON.parse(files.get(FILE)!.text).title).toBe('Build')
+})
+
+test('prune keeps this session\'s plan however old, and sweeps stale temp files', async ($, on) => {
+  const now = Date.now()
+  const { removed } = setup(on, {
+    id: 'S1',
+    files: {
+      [FILE]: { text: plan('Resumed after a while'), mtimeMs: now - 40 * DAY },
+      [`${SESSIONS}/gone.json.tmp`]: { text: '{', mtimeMs: now - 2 * DAY },
+    },
+  })
+  await start($)
+  expect(removed).toEqual([`${SESSIONS}/gone.json.tmp`])
+})

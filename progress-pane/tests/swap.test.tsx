@@ -41,9 +41,9 @@ test('clear starts empty and leaves the old plan', async () => {
   expect([...files.keys()]).toEqual([O])
 })
 
-test('carry moves the plan to the new id', async () => {
+test('carry copies the plan to the new id and keeps the old one', async () => {
   const files = await move('carry', { [O]: plan('Old') })
-  expect([...files.keys()]).toEqual([N])
+  expect([...files.keys()].sort()).toEqual([N, O])
   expect(JSON.parse(files.get(N)!).title).toBe('Old')
 })
 
