@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { APP_CHECKLIST } from '../hooks/checklist'
+import { APP_CHECKLIST, APP_CHECKLIST_MATCH } from '../hooks/checklist'
 import { BG, C } from '../hooks/draw'
 import { mountPane, SESSIONS, setup, start, textOf, until } from './helpers'
 
@@ -231,7 +231,7 @@ test('extreme content on desktop', async ($, on) => {
 test('a blank title or stray control codes never blank the pane', async ($, on) => {
   const C1 = '\u0085'
   setup(on, { files: files({ ...PLAN, title: ' ', phases: [{ name: `Core${C1}features`, done: 1, total: 2 }], waiting: [`Ready${C1}?`] }), surface: 'desktop' })
-  on('tool.call', { tool: APP_CHECKLIST }, () => ({ result: 'List updated.' }))
+  on('tool.call', { tool: APP_CHECKLIST_MATCH }, () => ({ result: 'List updated.' }))
   await start($, 'desktop')
   await $.tool.call({ tool: APP_CHECKLIST, intro: `Go${C1}`, items: [{ content: `Step${C1}one`, status: 'in_progress' }] } as never)
   const { tree, all, ui } = await desk($)

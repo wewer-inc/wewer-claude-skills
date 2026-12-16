@@ -1,3 +1,5 @@
+import type { RenderElement } from 'claude-code'
+
 import type { Meter, Progress, Settings, Snapshot } from '../types'
 import { shortPath } from './pathline'
 import { clamp } from './system'
@@ -63,7 +65,7 @@ export function planFacts(p: Progress) {
 
 // Draws the whole pane body as rows of character art. The caller passes the
 // surface's element table, the snapshot and the body size.
-export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): unknown {
+export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): RenderElement {
   const { Box, Text } = el
   // The pane's own body, inside its frame: draw exactly this, never more.
   const W = Math.max(28, view.cols || 44)

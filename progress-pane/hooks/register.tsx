@@ -3,7 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Meter, Progress, ProgressUpdate, Settings } from '../types'
 import { sampleChanges } from './changes'
-import { APP_CHECKLIST, applyChecklist, ASK, askedQuestions } from './checklist'
+import { APP_CHECKLIST, APP_CHECKLIST_MATCH, applyChecklist, ASK, askedQuestions } from './checklist'
 import { C, drawPane } from './draw'
 import { drawNative } from './native'
 import { DEFAULTS, readSettings, savedText, settingsUpdate, SETTINGS_TOOL } from './settings'
@@ -239,7 +239,7 @@ export const register: Register = (on, options) => {
 
   // The desktop app's checklist: every call goes through untouched; once the
   // app has taken it, the pane copies it.
-  on('tool.call', { tool: APP_CHECKLIST }, async ($, e, next) => {
+  on('tool.call', { tool: APP_CHECKLIST_MATCH }, async ($, e, next) => {
     const r = await next(e)
     if (r.deny === undefined && !r.isError) {
       const { tool: _tool, tool_use_id: _id, agentId, requestMeta: _meta, consent: _consent, ...input } = e as Record<string, unknown>

@@ -1,3 +1,5 @@
+import type { RenderElement } from 'claude-code'
+
 import type { Checklist, Meter, Snapshot } from '../types'
 import { ago, C, pct, planFacts, RAMP_LOAD, type View } from './draw'
 import { shortPath } from './pathline'
@@ -32,7 +34,7 @@ type El = { Box: any; Text: any; Progress: any }
 // questions of any question card open now.
 export type AppView = { list: Checklist | null; asked: string[] }
 
-export function drawNative(el: El, s: Snapshot, app: AppView, view: NativeView): unknown {
+export function drawNative(el: El, s: Snapshot, app: AppView, view: NativeView): RenderElement {
   const { Box, Text, Progress } = el
   const p = s.progress
   const settings = view.settings

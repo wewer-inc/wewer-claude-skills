@@ -2,11 +2,16 @@
 
 > A btop-style side pane for Claude Code, in the terminal and the desktop app. See where a long piece of work stands, what Claude is waiting on you for, and how much of your context and machine it is using, without asking.
 
-Part of [**wewer-claude-skills**](../) · Apache 2.0 · v2.0.0
+Part of [**wewer-claude-skills**](../) · Apache 2.0 · v2.0.0 (beta)
 
 ![progress-pane beside a Claude Code session: the plan with its phases and tasks, recent activity, an open question, and session and system meters](../assets/progress-pane/hero.png)
 
 <sub>All screenshots use made-up sample data.</sub>
+
+> [!NOTE]
+> **Version 2.0 is in beta.** progress-pane is part of our daily work, but 2.0 is new and has been tried on only a few setups so far: the desktop app on Windows, and the terminal on Linux under WSL. It hasn't been tested on macOS yet. Its desktop features also rely on parts of the app that aren't a published interface, so an app update could change how they behave.
+>
+> Please treat it as early software, provided as is and without warranty under the [Apache 2.0 license](../LICENSE). If something looks wrong, or you have an idea, we'd love to hear from you at hello [at] wewer [dot] io.
 
 ---
 
@@ -205,7 +210,7 @@ Everything stays on your machine, and the pane makes no network requests. It wri
 | `hooks/tools.ts`              | The `progress` tool, and what Claude is told in the desktop app |
 | `hooks/draw.tsx`              | Drawing the terminal pane, and fitting it to the window |
 | `hooks/native.tsx`            | Drawing the pane in the desktop app's own style |
-| `hooks/checklist.ts`          | Copying the desktop app's checklist |
+| `hooks/checklist.ts`          | Copying the desktop app's checklist, and the questions in its question card |
 | `hooks/system.ts`             | CPU, RAM, swap and disk on each platform |
 | `hooks/changes.ts`            | The changes box |
 | `hooks/pathline.ts`           | The folder and branch line |
@@ -228,7 +233,10 @@ Run the checks from the repo root:
 ```bash
 claude plugin test progress-pane
 claude plugin validate .
+npx -p typescript tsc -p progress-pane   # type-check
 ```
+
+The type-check reads the types Claude Code writes into `progress-pane/.claude-plugin/types/` once it has loaded the plugin, so load it once first.
 
 ---
 

@@ -4,6 +4,9 @@ import type { Checklist } from '../types'
 // latest message. It is the app's, not a published API: if an update renames
 // or reshapes it, the pane's checklist just stays empty.
 export const APP_CHECKLIST = 'mcp__ccd_turn__update_plan'
+// The same name as a hook matcher. The app's tool is in no published list, so
+// a machine's generated types may not know it: a RegExp matches it by name.
+export const APP_CHECKLIST_MATCH = /^mcp__ccd_turn__update_plan$/
 
 type Status = Checklist['items'][number]['status']
 const STATUSES: readonly Status[] = ['pending', 'in_progress', 'completed']

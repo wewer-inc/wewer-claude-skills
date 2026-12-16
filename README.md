@@ -25,7 +25,9 @@ Every plugin here does one job, explains what it reads and writes, and is versio
 
 | Plugin                               | Kind | What it does                                                                         | Version |
 | ------------------------------------ | ---- | ------------------------------------------------------------------------------------ | ------- |
-| [**progress-pane**](progress-pane/)  | Mod  | A btop-style side pane: plan progress, open questions, session usage and system load | `2.0.0` |
+| [**progress-pane**](progress-pane/)  | Mod  | A btop-style side pane: plan progress, open questions, session usage and system load | `2.0.0` beta |
+
+A plugin marked beta is new and has been tried on only a few setups. Its README says which, and what to keep in mind.
 
 ---
 
