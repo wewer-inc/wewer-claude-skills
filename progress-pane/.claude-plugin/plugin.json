@@ -1,6 +1,6 @@
 {
   "name": "progress-pane",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Side pane: plan progress, status, open questions, session tokens and system load",
   "author": {
     "name": "Wewer Technologies Inc.",

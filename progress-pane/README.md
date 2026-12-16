@@ -1,8 +1,8 @@
 # progress-pane
 
-> A btop-style side pane for Claude Code. See where a long piece of work stands, what Claude is waiting on you for, and how much of your context and machine it is using, without asking.
+> A btop-style side pane for Claude Code, in the terminal and the desktop app. See where a long piece of work stands, what Claude is waiting on you for, and how much of your context and machine it is using, without asking.
 
-Part of [**wewer-claude-skills**](../) · Apache 2.0 · v1.0.0
+Part of [**wewer-claude-skills**](../) · Apache 2.0 · v2.0.0
 
 ![progress-pane beside a Claude Code session: the plan with its phases and tasks, recent activity, an open question, and session and system meters](../assets/progress-pane/hero.png)
 
@@ -23,11 +23,13 @@ Part of [**wewer-claude-skills**](../) · Apache 2.0 · v1.0.0
   </tr>
 </table>
 
+Each session has its own pane and its own plan. The top line shows the session's folder and git branch.
+
 ### Plan
 
 <img src="../assets/progress-pane/detail-plan.png" alt="The plan box" width="640">
 
-The work's title and overall progress, then one bar per phase. Under the active phase: its task count, the task in progress, and the phase's note. Then `now`, `next`, and standing notes marked `!`. The top border carries the status (Running, Completed, Idle, or **Waiting on you**) and the bottom border says how long ago the plan was last updated.
+The work's title and overall progress, then one bar per phase. Under the active phase: its task count, the task in progress, and the phase's note. Then `now`, `next`, and standing notes marked `!`. The top border carries the status (Running, Completed, Idle, or **Waiting on you**) and the bottom border says how long ago the plan was last updated. A session with no plan shows no plan box.
 
 ### Activity
 
@@ -39,13 +41,19 @@ The latest milestones, newest first.
 
 <img src="../assets/progress-pane/detail-questions.png" alt="The open questions box, with one question and with none" width="640">
 
-Everything Claude is waiting on you for. It is always on screen, even when empty, and any open question turns the status to **Waiting on you**.
+Everything Claude is waiting on you for. While there is a plan it is always on screen, even when empty, and any open question turns the status to **Waiting on you**.
+
+### Changes (optional)
+
+<img src="../assets/progress-pane/detail-changes.png" alt="The changes box: files changed, lines added and removed, commits not pushed" width="640">
+
+Files not committed, lines added and removed, and commits not pushed, for the session's git repository. It is off by default: see [Settings](#settings).
 
 ### Session and system
 
 <img src="../assets/progress-pane/detail-meters.png" alt="The session and system meters" width="640">
 
-Context window use, the 5-hour and 7-day rate limits, and the session's cost. Then CPU, RAM, swap and disk, on Linux, WSL and macOS.
+Context window use, the 5-hour and 7-day rate limits, and the session's cost. The cost is Claude Code's own estimate, shown as `~$`, not your bill. Then CPU, RAM, swap and disk, on Windows, macOS, Linux and WSL.
 
 ### Fits any window
 
@@ -71,7 +79,9 @@ From a shell:
 claude plugin install progress-pane --marketplace wewer-inc/wewer-claude-skills
 ```
 
-In the desktop app: **+** next to the prompt box → **Plugins** → **Add marketplace** → `wewer-inc/wewer-claude-skills` → **Add plugin**.
+In the desktop app's Code tab: **+** next to the prompt box → **Plugins** → **Add marketplace** → `wewer-inc/wewer-claude-skills` → **Add plugin**. The pane looks the same as in the terminal.
+
+It runs on Windows, macOS, Linux and WSL, with nothing else to install.
 
 To update:
 
@@ -84,64 +94,47 @@ claude plugin update progress-pane
 
 ## Give it a plan
 
-The pane only reads. Claude writes the plan to a JSON file, and the pane re-reads it every 3 seconds:
+There is nothing to set up. The pane gives Claude a `progress` tool, and its description tells Claude when to use it: as soon as multi-step work starts, and at every milestone after that. Claude sends only what changed, for example:
+
+```json
+{ "task": [{ "id": "4", "status": "done" }], "log": "Task 4 committed", "now": "Starting task 5" }
+```
+
+The pane merges the change into the plan, adds the times itself, saves it and redraws at once. The tool never asks for permission, and only the main conversation can use it, not subagents.
+
+To start a plan yourself, ask: *"Track this work in the progress pane."* To see what Claude has stored, ask it to read the plan back.
+
+### Where the plan lives
+
+Each session's plan is a file of its own:
 
 ```
-~/.claude/progress/<slug>.json
+~/.claude/progress/sessions/<session id>.json
 ```
 
-`<slug>` is the session's project folder with every character that isn't a letter or digit replaced by `-`, so `/home/me/my-app` becomes `-home-me-my-app`. If that file doesn't exist, the pane tries each parent folder in turn, so one file covers a project's subfolders and worktrees. When `CLAUDE_CONFIG_DIR` is set, it replaces `~/.claude`.
+On Windows that is `%USERPROFILE%\.claude\progress\sessions\`. When `CLAUDE_CONFIG_DIR` is set, it replaces `~/.claude`. Plans untouched for 30 days are deleted when a session starts, except the plan of the session being started.
 
-**Claude only keeps this file current if you ask it to.** Paste the block below into `~/.claude/CLAUDE.md` to turn it on for every project, or into one project's `CLAUDE.md`.
+When the conversation changes inside a session:
 
-### Instructions for Claude
-
-````markdown
-## Progress pane
-
-I use the `progress-pane` side pane. It reads plan progress from
-`~/.claude/progress/<slug>.json`, where the slug is the session's project root
-with every non-alphanumeric character replaced by `-`
-(`/home/me/my-app` → `-home-me-my-app`). Parent folders are checked too.
-
-Keep the file current whenever a conversation runs multi-step work (a plan,
-phases, tasks, a long build):
-- Create it when the work starts. Update it at every milestone: a task starts or
-  finishes, a commit lands, a review comes back, a push or deploy, a new or
-  answered question. Don't wait to be asked.
-- Write it with a script. Never type timestamps into it; the pane takes
-  "updated" from the file's modified time.
-- Shape:
-  ```json
-  {
-    "title": "Short name of the work",
-    "status": "running | completed | idle",
-    "phases": [ { "name": "Phase 1 · …", "weight": 20, "done": 1, "total": 1, "note": "optional" } ],
-    "tasks": { "heading": "Phase 2 tasks", "items": [ { "id": "1", "name": "…", "status": "done | active | todo" } ] },
-    "started": "Dec 6",
-    "now": "One line: what is happening right now",
-    "next": "One line: what comes after it",
-    "notes": [ "Standing caveats: carried items, deploy notes, blockers" ],
-    "log": [ { "at": "14:52", "text": "Milestone, newest last; at comes from `date +%H:%M`" } ],
-    "waiting": [ "Each open question for me, one per entry" ]
-  }
-  ```
-- `waiting` holds open questions. Any entry there shows "Waiting on you", so
-  clear each one as soon as it is answered.
-- Set `status` to `completed` when the work is done, `idle` when nothing is in
-  progress.
-- Append a `log` entry at every milestone; keep about the last 20.
-- Keep `now`, `next` and questions short: each is one line, cut at the pane's width.
-````
+| You run | The plan |
+| --- | --- |
+| `/clear` | The pane starts empty |
+| Plan mode's "clear context and implement" | Carried over |
+| `/branch` | Copied; the two plans then go their own ways |
+| `/resume` | The resumed session's own plan |
+| `/rewind` | Kept |
+| `/compact` | Kept |
 
 ### Plan file reference
+
+You don't need to write this file: the tool does. It is plain JSON, so you can read it, and if you edit it by hand and break its shape, the pane stops drawing the plan and Claude is asked to send it again in full.
 
 | Field       | Type                                    | Shown as |
 | ----------- | --------------------------------------- | -------- |
 | `title`     | string, required                        | The plan's heading |
 | `status`    | `running` \| `completed` \| `idle`      | The status badge. Defaults to Running when a plan exists; any `waiting` entry overrides it with **Waiting on you** |
-| `phases[]`  | `{ name, weight?, done, total, note? }` | One bar per phase. Overall progress is the average of `done / total` weighted by `weight` (default 1). The phase with `0 < done < total` is the active one |
-| `tasks`     | `{ heading, items[] }`                  | Under the active phase: "n/m tasks" and the item whose `status` is `active` |
+| `phases[]`  | `{ name, weight?, done, total, note? }` | One bar per phase. Overall progress is the average of `done / total` weighted by `weight` (default 1). A phase with `0 < done < total` is active |
+| `tasks`     | `{ heading, items[] }`                  | Under the first active phase: "n/m tasks" and the item whose `status` is `active` |
 | `started`   | string                                  | "since …" beside the phase count |
 | `now`       | string                                  | One line: what's happening |
 | `next`      | string                                  | One line: what comes after |
@@ -153,9 +146,36 @@ The full types are in [`types/index.d.ts`](types/index.d.ts).
 
 ---
 
+## Settings
+
+Change them in the `/plugin` menu, or ask Claude, for example *"turn on the changes box in my pane"*. Both write the same setting, and the pane reloads with it.
+
+| Setting   | Default  | What it does |
+| --------- | -------- | ------------ |
+| `changes` | off      | Show the changes box |
+| `system`  | on       | Show CPU, RAM, swap and disk |
+| `open`    | `always` | When the pane opens: `always` (every session), `plan` (once the session has a plan) or `manual` (only on `/progress`) |
+
+`/progress` opens the pane whatever `open` says.
+
+---
+
+## Upgrading from 1.x
+
+Version 1.x read one plan per project from `~/.claude/progress/<slug>.json`, and asked you to paste a block into `CLAUDE.md` telling Claude to write it. Version 2.0 keeps one plan per session and writes it through the `progress` tool, so:
+
+1. **Delete the "Progress pane" block you pasted into `CLAUDE.md`.** Your own instructions outrank the tool's description, so a block left in place keeps Claude writing 1.x files that 2.0 never reads.
+2. Optionally, delete the old `~/.claude/progress/*.json` files. The new plans are in `~/.claude/progress/sessions/`.
+
+---
+
 ## Privacy
 
-Everything stays on your machine. The pane reads its plan file, `/proc` (or `sysctl`, `vm_stat` and `ps` on macOS) and `df`, plus the session's usage figures from Claude Code. It writes no files and makes no network requests.
+Everything stays on your machine, and the pane makes no network requests. It writes only its own plan files in `~/.claude/progress/sessions/`. It reads:
+
+- the session's usage figures, from Claude Code;
+- system load from `/proc` and `df` on Linux and WSL, `sysctl`, `vm_stat`, `ps` and `df` on macOS, and Windows' own CIM classes through PowerShell on Windows;
+- with the changes box on, the git status of the session's repository, which Claude Code answers only for a workspace you have trusted. The pane never runs git itself.
 
 ---
 
@@ -163,11 +183,18 @@ Everything stays on your machine. The pane reads its plan file, `/proc` (or `sys
 
 | File                          | Purpose |
 | ----------------------------- | ------- |
-| `.claude-plugin/plugin.json`  | Name, version, description, license |
+| `.claude-plugin/plugin.json`  | Name, version, description, license, settings |
 | `hooks/hooks.json`            | Loads `register.tsx` |
-| `hooks/register.tsx`          | The whole plugin: reads the plan, samples system and session data, draws the pane |
-| `types/index.d.ts`            | Plan file and snapshot types |
-| `tests/pane.test.tsx`         | Layout tests at several pane sizes, and macOS meter parsing |
+| `hooks/register.tsx`          | Wiring: session start and swaps, sampling, the tools, the pane |
+| `hooks/store.ts`              | Plan files: reading, updating, swaps and cleanup |
+| `hooks/tools.ts`              | The `progress` and `pane_settings` tools |
+| `hooks/draw.tsx`              | Drawing the pane, and fitting it to the window |
+| `hooks/system.ts`             | CPU, RAM, swap and disk on each platform |
+| `hooks/changes.ts`            | The changes box |
+| `hooks/pathline.ts`           | The folder and branch line |
+| `hooks/settings.ts`           | The settings and `pane_settings` |
+| `types/index.d.ts`            | Plan file, update and snapshot types |
+| `tests/`                      | Tests for each of the above, at many pane sizes, on both surfaces |
 
 To run it from a clone instead of the installed copy:
 
