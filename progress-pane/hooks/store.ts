@@ -216,3 +216,30 @@ export async function pruneOld($: EngineInterface, dir: string, nowMs: number, m
   }
   return n
 }
+
+// ---- session swaps -----------------------------------------------------------
+
+// How a session.load swaps the conversation, told by its input's shape:
+// /resume names an id; /clear keeps nothing; plan mode's "clear and implement"
+// keeps only new text rows; /branch (and /btw) keep rows, which carry handles;
+// /rewind names the running id and the rows it keeps.
+export type SwapKind = 'resume' | 'clear' | 'carry' | 'branch' | 'rewind'
+
+export function classifySwap(e: { id?: string; messages?: readonly { handle?: unknown }[] }): SwapKind {
+  if (e.id && e.messages) return 'rewind'
+  if (e.id) return 'resume'
+  const m = e.messages ?? []
+  if (m.length === 0) return 'clear'
+  return m.some(r => r.handle !== undefined) ? 'branch' : 'carry'
+}
+
+// Moves or copies the plan to the id now bound. Never overwrites a plan the
+// new id already has; a clear or a resume leaves both alone.
+export async function movePlan($: EngineInterface, dir: string, kind: SwapKind, fromId: string, toId: string): Promise<void> {
+  if (fromId === toId || kind === 'clear' || kind === 'resume') return
+  const from = planFile(dir, fromId)
+  const to = planFile(dir, toId)
+  if (!(await $.fs.exists(from)) || (await $.fs.exists(to))) return
+  if (kind === 'carry') await $.fs.rename(from, to)
+  else await $.fs.copy(from, to)
+}

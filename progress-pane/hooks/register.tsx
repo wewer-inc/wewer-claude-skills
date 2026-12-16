@@ -3,7 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Meter, Progress, ProgressUpdate } from '../types'
 import { BG, C, drawPane } from './draw'
-import { applyUpdate, configRoot, isEmptyUpdate, planFile, pruneOld, readPlan, sessionsDir, summarize, writeSerial } from './store'
+import { applyUpdate, classifySwap, configRoot, isEmptyUpdate, movePlan, planFile, pruneOld, readPlan, sessionsDir, summarize, writeSerial } from './store'
 import { clamp, parseSystem, SYSTEM_SH } from './system'
 import { PROGRESS_TOOL } from './tools'
 
@@ -69,7 +69,7 @@ async function registerTools($: EngineInterface): Promise<void> {
   if (toolsRegistered) return
   toolsRegistered = true
   try {
-    await $.tool.register(PROGRESS_TOOL)
+    await $.tool.register({ ...PROGRESS_TOOL, name: 'progress' })
   } catch {
     toolsRegistered = false
   }
@@ -96,6 +96,22 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // A /clear, /branch, /resume, /rewind or plan-mode clear binds another id:
+  // carry, copy or leave the plan as that swap means.
+  on('session.load', async ($, e, next) => {
+    const fromId = await $.session.id()
+    const kind = classifySwap(e)
+    const r = await next(e)
+    if (r.skip !== undefined) return r
+    try {
+      await movePlan($, sessionsDir(await configRoot($)), kind, fromId, r.id)
+    } catch {
+      // the plan stays where it was; the swap stands
+    }
+    quiet(sample($))
+    return r
+  }).catch(($, e, next) => next(e))
+
   // The model's `progress` calls, answered here: no permission prompt.
   on('tool.call', { tool: 'mcp__progress-pane__progress' }, async ($, e) => {
     const { tool: _tool, tool_use_id: _id, agentId, requestMeta: _meta, consent: _consent, ...input } = e as Record<string, unknown>
@@ -116,7 +132,7 @@ export const register: Register = on => {
       if (!s) quiet(sample($))
       return { result: summarize(r.plan) }
     })
-  })
+  }).catch(() => ({ deny: 'The progress pane could not save the plan. Try again.' }))
 
   on('command.run', { command: 'progress' }, async $ => {
     await sample($)
