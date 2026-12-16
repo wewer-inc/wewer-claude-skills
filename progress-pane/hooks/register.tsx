@@ -1,8 +1,9 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Meter, Progress, ProgressUpdate } from '../types'
+import type { Meter, Progress, ProgressUpdate, Settings } from '../types'
 import { BG, C, drawPane } from './draw'
+import { DEFAULTS, readSettings, savedText, settingsUpdate, SETTINGS_TOOL } from './settings'
 import { applyUpdate, classifySwap, configRoot, isEmptyUpdate, movePlan, planFile, pruneOld, readPlan, sessionsDir, summarize, writeSerial } from './store'
 import { clamp, parseSystem, SYSTEM_SH } from './system'
 import { PROGRESS_TOOL } from './tools'
@@ -16,6 +17,22 @@ import { PROGRESS_TOOL } from './tools'
 const PANE = 'progress-pane'
 const TITLE = 'Progress'
 const snap = atom({ plugin: 'progress-pane', key: 'snap' } as const, null, { shape: 'snap-2' })
+
+// Background work: a failure here (a session ending mid-sample) is dropped.
+const quiet = (p: Promise<unknown>) => void p.catch(() => undefined)
+
+// Read from options each time the module loads; a settings change reloads it.
+let settings: Settings = DEFAULTS
+
+const openPane = ($: EngineInterface) => $.ui.open({ id: PANE, title: TITLE, backgroundColor: BG })
+
+// With open: plan, the pane opens the first time this session has a plan.
+let planOpened = false
+function openForPlan($: EngineInterface, progress: Progress | null): void {
+  if (settings.open !== 'plan' || planOpened || !progress) return
+  planOpened = true
+  quiet(openPane($))
+}
 
 async function sessionPlanFile($: EngineInterface): Promise<string> {
   return planFile(sessionsDir(await configRoot($)), await $.session.id())
@@ -31,14 +48,16 @@ async function sample($: EngineInterface): Promise<void> {
   const { file, progress, savedAt } = await findPlan($)
 
   let system: Meter[] = []
-  try {
-    const r = await $.process.run(['sh', '-c', SYSTEM_SH], {
-      timeoutMs: 2000,
-    })
-    const [stat = '', mem = '', df = ''] = r.stdout.split('@@')
-    system = parseSystem(stat, mem, df)
-  } catch {
-    system = []
+  if (settings.system) {
+    try {
+      const r = await $.process.run(['sh', '-c', SYSTEM_SH], {
+        timeoutMs: 2000,
+      })
+      const [stat = '', mem = '', df = ''] = r.stdout.split('@@')
+      system = parseSystem(stat, mem, df)
+    } catch {
+      system = []
+    }
   }
 
   const session: Meter[] = []
@@ -61,6 +80,7 @@ async function sample($: EngineInterface): Promise<void> {
   }
 
   await update($, snap, () => ({ progress, file, savedAt, checkedAt: Date.now(), system, session, cost }))
+  openForPlan($, progress)
 }
 
 // Tools go only to sessions something draws for: a headless run has no pane.
@@ -70,24 +90,25 @@ async function registerTools($: EngineInterface): Promise<void> {
   toolsRegistered = true
   try {
     await $.tool.register({ ...PROGRESS_TOOL, name: 'progress' })
+    await $.tool.register({ ...SETTINGS_TOOL, name: 'pane_settings' })
   } catch {
     toolsRegistered = false
   }
 }
 
-// Background work: a failure here (a session ending mid-sample) is dropped.
-const quiet = (p: Promise<unknown>) => void p.catch(() => undefined)
-
 const UNREADABLE = 'The plan file is unreadable. Call again with reset: true and the full plan.'
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  settings = readSettings(options)
+  planOpened = false
+
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'progress', description: 'Open the progress pane' })
     if (e.surface !== null || (await $.session.surfaces()).length > 0) await registerTools($)
     await pruneOld($, sessionsDir(await configRoot($)), Date.now()).catch(() => 0)
     quiet(sample($))
     $.clock.every(3000, () => quiet(sample($)))
-    quiet($.ui.open({ id: PANE, title: TITLE, backgroundColor: BG }))
+    if (settings.open === 'always') quiet(openPane($))
     return next(e)
   })
 
@@ -130,13 +151,26 @@ export const register: Register = on => {
       const at = Date.now()
       const s = await update($, snap, prev => (prev ? { ...prev, progress: r.plan, file, savedAt: at, checkedAt: at } : prev))
       if (!s) quiet(sample($))
+      openForPlan($, r.plan)
       return { result: summarize(r.plan) }
     })
   }).catch(() => ({ deny: 'The progress pane could not save the plan. Try again.' }))
 
+  // The model's pane_settings calls: each field is a userConfig row.
+  on('tool.call', { tool: 'mcp__progress-pane__pane_settings' }, async ($, e) => {
+    const { tool: _tool, tool_use_id: _id, agentId: _agent, requestMeta: _meta, consent: _consent, ...input } = e as Record<string, unknown>
+    const u = settingsUpdate(input)
+    if ('error' in u) return { deny: u.error }
+    for (const [k, value] of u.set) {
+      const r = await $.config.set({ key: `progress-pane.${k}`, value })
+      if (r.deny !== undefined) return { deny: r.deny }
+    }
+    return { result: savedText(u.set) }
+  }).catch(() => ({ deny: 'The progress pane could not save the setting. Try again.' }))
+
   on('command.run', { command: 'progress' }, async $ => {
     await sample($)
-    await $.ui.open({ id: PANE, title: TITLE, backgroundColor: BG })
+    await openPane($)
     return { text: 'Progress pane opened.' }
   })
 
@@ -144,6 +178,6 @@ export const register: Register = on => {
     const el = $.ui.resolve(e)
     const s = await read($, snap)
     if (!s) return <el.Text color={C.dim}>Loading…</el.Text>
-    return drawPane(el, s, { cols: e.props.bodyColumns, rows: e.props.scroll?.bodyRows ?? 0, surface: e.surface })
+    return drawPane(el, s, { cols: e.props.bodyColumns, rows: e.props.scroll?.bodyRows ?? 0, surface: e.surface, settings })
   })
 }

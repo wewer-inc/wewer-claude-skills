@@ -1,7 +1,7 @@
-import type { Meter, Snapshot } from '../types'
+import type { Meter, Settings, Snapshot } from '../types'
 import { clamp } from './system'
 
-export type View = { cols: number; rows: number; surface: string }
+export type View = { cols: number; rows: number; surface: string; settings: Settings }
 
 // btop-like palette: dim frames, warm titles, cells ramped by position.
 // Black, grey and white with warm accents, after btop on a black terminal:
@@ -129,6 +129,7 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
   // ---- panels ----------------------------------------------------------
   const panels: Panel[] = []
   const p = s.progress
+  const system = view.settings.system ? s.system : []
   const questions = p?.waiting?.length ?? 0
   const st = STATUS[questions > 0 ? 'waiting' : (p?.status ?? (p ? 'running' : 'idle'))]
   const statusSegs: Seg[] = [{ t: `${st.icon} ${st.label}`, c: st.color, b: true }]
@@ -238,10 +239,10 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
       prio: 38,
     })
   }
-  if (s.system.length) {
+  if (system.length) {
     panels.push({
       title: 'system',
-      rows: meters(s.system, m => (m.label === 'Swap' ? 30 : m.label === 'Disk' ? 31 : 36)),
+      rows: meters(system, m => (m.label === 'Swap' ? 30 : m.label === 'Disk' ? 31 : 36)),
       prio: 36,
     })
   }
@@ -268,8 +269,8 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
   // line of the key meters instead, so load is always on screen.
   const fullShown = panels.some(pn => (pn.title === 'system' || pn.title === 'session') && pn.rows.length)
   const keyMeters = [
-    s.system.find(m => m.label === 'CPU'),
-    s.system.find(m => m.label === 'RAM'),
+    system.find(m => m.label === 'CPU'),
+    system.find(m => m.label === 'RAM'),
     s.session.find(m => m.label === 'Context'),
   ].filter((m): m is Meter => !!m)
   if (!fullShown && keyMeters.length) {

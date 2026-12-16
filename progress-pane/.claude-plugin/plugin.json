@@ -8,5 +8,30 @@
   },
   "types": "./types/index.d.ts",
   "license": "Apache-2.0",
-  "homepage": "https://github.com/wewer-inc/wewer-claude-skills/tree/main/progress-pane"
+  "homepage": "https://github.com/wewer-inc/wewer-claude-skills/tree/main/progress-pane",
+  "userConfig": {
+    "changes": {
+      "type": "boolean",
+      "default": false,
+      "title": "Changes box",
+      "description": "Show files not committed and commits not pushed"
+    },
+    "system": {
+      "type": "boolean",
+      "default": true,
+      "title": "System box",
+      "description": "Show CPU, RAM, swap and disk"
+    },
+    "open": {
+      "type": "string",
+      "options": [
+        "always",
+        "plan",
+        "manual"
+      ],
+      "default": "always",
+      "title": "When the pane opens",
+      "description": "always: every session; plan: once this session has a plan; manual: only on /progress"
+    }
+  }
 }

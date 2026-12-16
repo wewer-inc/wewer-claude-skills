@@ -26,7 +26,7 @@ export type SetupOptions = {
 const dirOf = (p: string) => p.slice(0, p.lastIndexOf('/'))
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1)
 
-export type Setup = { files: Files; session: { id: string }; tools: any[]; removed: string[] }
+export type Setup = { files: Files; session: { id: string }; tools: any[]; removed: string[]; opened: any[]; configSets: any[] }
 
 export function setup(on: any, opts: SetupOptions = {}): Setup {
   const files: Files = new Map()
@@ -38,6 +38,8 @@ export function setup(on: any, opts: SetupOptions = {}): Setup {
   const missing = (path: string) => ({ deny: `ENOENT: no such file, ${path}` })
   const tools: any[] = []
   const removed: string[] = []
+  const opened: any[] = []
+  const configSets: any[] = []
 
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
   on('session.attach', (_: unknown, e: any) => ({ clientId: e.clientId }))
@@ -93,7 +95,14 @@ export function setup(on: any, opts: SetupOptions = {}): Setup {
   on('session.usage', () => ({
     value: { startedAt: 0, context: { tokens: 412000, window: 1000000, percent: 41 }, rateLimits: [{ kind: 'five_hour', percentUsed: 23 }], cost: { usd: 12.34 } },
   }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.open', (_: unknown, e: any) => {
+    opened.push(e)
+    return { value: { isPlaced: true } }
+  })
+  on('config.set', (_: unknown, e: any) => {
+    configSets.push({ key: e.key, value: e.value })
+    return { value: e.value }
+  })
   on('clock.every', () => ({ value: undefined }))
   on('command.register', () => ({ value: { command: 'progress' } }))
   on('tool.register', (_: unknown, e: any) => {
@@ -102,10 +111,11 @@ export function setup(on: any, opts: SetupOptions = {}): Setup {
   })
   const surface = opts.surface === undefined ? 'terminal' : opts.surface
   on('session.surfaces', () => ({ value: opts.surfaces ?? (surface ? [surface] : []) }))
-  return { files, session, tools, removed }
+  return { files, session, tools, removed, opened, configSets }
 }
 
 export const PROGRESS = 'mcp__progress-pane__progress'
+export const SETTINGS = 'mcp__progress-pane__pane_settings'
 
 // The pane's lines as now drawn, for a pane already mounted.
 export async function readLines(ui: any): Promise<string[]> {

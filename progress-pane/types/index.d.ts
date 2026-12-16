@@ -30,6 +30,8 @@ export type ProgressUpdate = {
   log?: string | string[]
   reset?: boolean
 }
+// The pane's userConfig fields, as register() reads them.
+export type Settings = { changes: boolean; system: boolean; open: 'always' | 'plan' | 'manual' }
 export type Meter = { label: string; used: number; detail: string }
 export type Snapshot = {
   progress: Progress | null
