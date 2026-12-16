@@ -43,6 +43,8 @@ The latest milestones, newest first.
 
 Everything Claude is waiting on you for. While there is a plan it is always on screen, even when empty, and any open question turns the status to **Waiting on you**.
 
+In the desktop app it also lists the questions Claude is asking you right now in the app's question card, plan or no plan, until you answer or skip them.
+
 ### Changes (optional)
 
 <img src="../assets/progress-pane/detail-changes.png" alt="The changes box: files changed, lines added and removed, commits not pushed" width="640">
@@ -65,7 +67,7 @@ In the terminal the pane never scrolls. When space runs short it drops the least
 
 In the Code tab of the Claude desktop app, the pane is drawn in the app's own style: its font, sizes and background, with text in your theme's colors, so it follows light and dark mode. The section labels and the red-to-yellow bars keep the pane's colors. The plan shows its title and how far along it is over a slim progress bar.
 
-The app keeps a checklist of the current request's steps under Claude's latest message. The pane shows a copy of it under the plan, so one glance covers both: the plan for the whole session, and the steps of the request in hand.
+The app keeps a checklist of the current request's steps under Claude's latest message. The pane shows a copy of it under the plan, so one glance covers both: the plan for the whole session, and the steps of the request in hand. When you send another message the copy stays, marked **From before your last message** as the app marks its own, until Claude changes the list.
 
 Minimized, the pane shows the plan and its progress, or the CPU, RAM and context meters when there is no plan.
 
@@ -188,7 +190,7 @@ Everything stays on your machine, and the pane makes no network requests. It wri
 - the session's usage figures, and its folder and git branch for the top line, from Claude Code;
 - system load from `/proc` and `df` on Linux and WSL, `sysctl`, `vm_stat`, `ps` and `df` on macOS, and Windows' own CIM classes through PowerShell on Windows;
 - with the changes box on, the git status of the session's repository, which Claude Code answers only for a workspace you have trusted. The pane never runs git itself;
-- in the desktop app, the checklist Claude sends to the app's own task list, which it copies and passes on unchanged.
+- in the desktop app, the checklist Claude sends to the app's own task list, which it copies and passes on unchanged, and the questions in any question card Claude opens, kept only while the card is open.
 
 ---
 

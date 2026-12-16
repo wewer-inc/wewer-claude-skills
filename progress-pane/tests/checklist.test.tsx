@@ -114,7 +114,17 @@ test('an empty list clears the checklist', () => {
   expect(applyChecklist(applyChecklist(null, LIST), { intro: '', items: [] })).toBe(null)
 })
 
-test('a new prompt clears the checklist, a dropped one keeps it', async ($, on) => {
+test('any change makes an earlier list current', () => {
+  const c = { ...applyChecklist(null, LIST)!, earlier: true }
+  expect(applyChecklist(c, { advance: true })!.earlier).toBe(undefined)
+  expect(applyChecklist(c, { done: [1], start: 2 })!.earlier).toBe(undefined)
+  expect(applyChecklist(c, LIST)!.earlier).toBe(undefined)
+  expect(applyChecklist(c, { bogus: 1 })).toBe(c)
+})
+
+// The app keeps its list past a new message, as "Plan from before your last
+// message": the pane keeps it too, marked, until the list changes.
+test('a new prompt keeps the checklist, marked as from before it', async ($, on) => {
   setup(on, { id: 'S1', surface: 'desktop' })
   const list = watch(on)
   app(on)
@@ -122,7 +132,11 @@ test('a new prompt clears the checklist, a dropped one keeps it', async ($, on) 
   await start($, 'desktop')
   await $.tool.call({ tool: APP_CHECKLIST, ...LIST } as never)
   await $.prompt.submit({ text: 'drop me' } as never)
-  expect(list.value.items.length).toBe(4)
+  expect(list.value.earlier).toBe(undefined)
   await $.prompt.submit({ text: 'Next request' } as never)
-  expect(list.value).toBe(null)
+  expect(list.value.items.length).toBe(4)
+  expect(list.value.earlier).toBe(true)
+  await $.tool.call({ tool: APP_CHECKLIST, advance: true } as never)
+  expect(list.value.earlier).toBe(undefined)
+  expect(statuses(list.value)).toEqual(['completed', 'in_progress', 'pending', 'pending'])
 })

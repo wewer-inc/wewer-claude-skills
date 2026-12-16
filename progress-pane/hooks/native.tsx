@@ -28,12 +28,17 @@ const clean = (s: string) => s.replace(/[\x00-\x1f\x7f-\x9f]+/g, ' ')
 export type NativeView = View & { placement?: string }
 type El = { Box: any; Text: any; Progress: any }
 
-export function drawNative(el: El, s: Snapshot, list: Checklist | null, view: NativeView): unknown {
+// What the pane copies from the desktop app: its checklist, and the
+// questions of any question card open now.
+export type AppView = { list: Checklist | null; asked: string[] }
+
+export function drawNative(el: El, s: Snapshot, app: AppView, view: NativeView): unknown {
   const { Box, Text, Progress } = el
   const p = s.progress
   const settings = view.settings
   const system = settings.system ? s.system : []
-  const questions = p?.waiting ?? []
+  const list = app.list
+  const questions = [...app.asked, ...(p?.waiting ?? [])]
   const st = STATUS[questions.length ? 'waiting' : (p?.status ?? 'running')] ?? STATUS.running
 
   const label = (t: string, right?: unknown) => (
@@ -184,6 +189,7 @@ export function drawNative(el: El, s: Snapshot, list: Checklist | null, view: Na
         </Text>,
       ),
     ]
+    if (list.earlier) rows.push(line([['From before your last message', MUTED]], 'truncate-end', 'caption'))
     if (list.intro) rows.push(line([[list.intro, MUTED]], 'wrap', 'footnote'))
     for (const it of list.items) {
       const mark =
@@ -205,7 +211,7 @@ export function drawNative(el: El, s: Snapshot, list: Checklist | null, view: Na
     )
   }
 
-  if (p) {
+  if (p || app.asked.length) {
     out.push(
       section('questions', [
         label(

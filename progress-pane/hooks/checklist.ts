@@ -41,7 +41,7 @@ export function applyChecklist(cur: Checklist | null, input: unknown): Checklist
     if (at >= 0) items[at]!.status = 'completed'
     const next = items.findIndex((i, n) => n > at && i.status === 'pending')
     if (next >= 0) items[next]!.status = 'in_progress'
-    return { ...cur, items }
+    return { intro: cur.intro, items }
   }
   const done = input.done
   const start = input.start
@@ -53,5 +53,16 @@ export function applyChecklist(cur: Checklist | null, input: unknown): Checklist
   const items = cur.items.map(i => ({ ...i }))
   for (const n of (done as number[] | undefined) ?? []) if (items[n - 1]) items[n - 1]!.status = 'completed'
   if (hasStart && items[(start as number) - 1]) items[(start as number) - 1]!.status = 'in_progress'
-  return { ...cur, items }
+  return { intro: cur.intro, items }
+}
+
+// The question card's tool: Claude waits on the person while it is open.
+export const ASK = 'AskUserQuestion'
+
+// The questions of one AskUserQuestion call, as their text; none if the
+// input is not the shape the tool takes.
+export function askedQuestions(input: unknown): string[] {
+  const qs = isRecord(input) ? input.questions : undefined
+  if (!Array.isArray(qs)) return []
+  return qs.flatMap(q => (isRecord(q) && typeof q.question === 'string' && q.question.trim() ? [q.question] : []))
 }

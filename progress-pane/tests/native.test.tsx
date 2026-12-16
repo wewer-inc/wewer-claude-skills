@@ -125,6 +125,20 @@ test('the checklist shows under the plan', async ($, on) => {
   await ui.unmount()
 })
 
+test('a checklist from before the last message says so', async ($, on) => {
+  setup(on, { surface: 'desktop' })
+  on('prompt.submit', (_: unknown, e: any) => ({ text: e.text }))
+  await checklist($, on)
+  let { all, ui } = await desk($)
+  expect(all.includes('From before your last message')).toBe(false)
+  await ui.unmount()
+  await $.prompt.submit({ text: 'Ask me a question' } as never)
+  ;({ all, ui } = await desk($))
+  expect(all.includes('From before your last message')).toBe(true)
+  expect(all.includes('Search for candidates')).toBe(true)
+  await ui.unmount()
+})
+
 test('a checklist shows with no plan', async ($, on) => {
   setup(on, { surface: 'desktop' })
   await checklist($, on)

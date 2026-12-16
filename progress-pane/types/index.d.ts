@@ -41,7 +41,12 @@ export type Meter = { label: string; used: number; detail: string }
 export type Checklist = {
   intro: string
   items: { content: string; status: 'pending' | 'in_progress' | 'completed' }[]
+  // Set once a new message is sent, until the list next changes: the app
+  // shows it then as "Plan from before your last message".
+  earlier?: boolean
 }
+// Questions Claude is asking right now, one entry per open question card.
+export type Asking = { id: string; questions: string[] }
 export type Snapshot = {
   progress: Progress | null
   file: string
@@ -60,6 +65,6 @@ export type Snapshot = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'progress-pane': { snap: Shaped<Snapshot | null>; checklist: Checklist | null }
+    'progress-pane': { snap: Shaped<Snapshot | null>; checklist: Checklist | null; asking: Asking[] }
   }
 }

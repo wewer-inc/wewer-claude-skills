@@ -3,7 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Meter, Progress, ProgressUpdate, Settings } from '../types'
 import { sampleChanges } from './changes'
-import { APP_CHECKLIST, applyChecklist } from './checklist'
+import { APP_CHECKLIST, applyChecklist, ASK, askedQuestions } from './checklist'
 import { C, drawPane } from './draw'
 import { drawNative } from './native'
 import { DEFAULTS, readSettings, savedText, settingsUpdate, SETTINGS_TOOL } from './settings'
@@ -24,6 +24,8 @@ const TITLE = 'Progress'
 const snap = atom({ plugin: 'progress-pane', key: 'snap' } as const, null, { shape: 'snap-2' })
 // The desktop app's checklist, copied from its own tool's calls.
 const checklist = atom({ plugin: 'progress-pane', key: 'checklist' } as const, null)
+// The questions Claude is asking right now, while their card is open.
+const asking = atom({ plugin: 'progress-pane', key: 'asking' } as const, [])
 
 // Background work: a failure here (a session ending mid-sample) is dropped.
 const quiet = (p: Promise<unknown>) => void p.catch(() => undefined)
@@ -213,12 +215,26 @@ export const register: Register = (on, options) => {
     return { sections: [...r.sections, desktopSection(APP_CHECKLIST, PROGRESS_NAME)] }
   }).catch(($, e, next) => next(e))
 
-  // The app's checklist belongs to the latest message: a new prompt starts
-  // without one, as the app's does.
+  // A new message leaves the app's checklist in place, marked as from before
+  // it, as the app shows its own; the list's next change makes it current.
   on('prompt.submit', async ($, e, next) => {
     const r = await next(e)
-    if (r.drop === undefined && (await read($, checklist))) await update($, checklist, () => null)
+    if (r.drop === undefined && (await read($, checklist))) await update($, checklist, c => (c ? { ...c, earlier: true } : c))
     return r
+  }).catch(($, e, next) => next(e))
+
+  // A question card is open for as long as its call runs: the pane lists its
+  // questions until it is answered, skipped, refused or stopped.
+  on('tool.call', { tool: ASK }, async ($, e, next) => {
+    const questions = askedQuestions(e)
+    if (!questions.length) return next(e)
+    const id = String((e as { tool_use_id?: unknown }).tool_use_id ?? '')
+    await update($, asking, cur => [...cur.filter(a => a.id !== id), { id, questions }])
+    try {
+      return await next(e)
+    } finally {
+      await update($, asking, cur => cur.filter(a => a.id !== id))
+    }
   }).catch(($, e, next) => next(e))
 
   // The desktop app's checklist: every call goes through untouched; once the
@@ -253,7 +269,10 @@ export const register: Register = (on, options) => {
     const s = await read($, snap)
     if (!s) return <el.Text color={C.dim}>Loading…</el.Text>
     const view = { cols: e.props.bodyColumns, rows: e.props.scroll?.bodyRows ?? 0, surface: e.surface, settings }
-    if (e.surface === 'desktop') return drawNative(el as never, s, await read($, checklist), { ...view, placement: e.props.placement })
+    if (e.surface === 'desktop') {
+      const app = { list: await read($, checklist), asked: (await read($, asking)).flatMap(a => a.questions) }
+      return drawNative(el as never, s, app, { ...view, placement: e.props.placement })
+    }
     return drawPane(el, s, view)
   })
 }
