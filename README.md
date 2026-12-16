@@ -27,7 +27,7 @@ Every plugin here does one job, explains what it reads and writes, and is versio
 | ------------------------------------ | ---- | ------------------------------------------------------------------------------------ | ------- |
 | [**progress-pane**](progress-pane/)  | Mod  | A btop-style side pane: plan progress, open questions, session usage and system load | `2.0.0-beta.1` |
 
-A version ending in `-beta` is new and has been tried on only a few setups. Its README says which, and what to keep in mind.
+A version ending in `-beta` is new and has been tried on only a few setups.
 
 ---
 
