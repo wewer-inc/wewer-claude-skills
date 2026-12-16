@@ -3,7 +3,9 @@
 ██║ █╗ ██║█████╗  ██║ █╗ ██║█████╗  ██████╔╝    ██║   ██║███████╗███████╗
 ██║███╗██║██╔══╝  ██║███╗██║██╔══╝  ██╔══██╗    ██║   ██║╚════██║╚════██║
 ╚███╔███╔╝███████╗╚███╔███╔╝███████╗██║  ██║    ╚██████╔╝███████║███████║
- ╚══╝╚══╝ ╚══════╝ ╚══╝╚══╝ ╚══════╝╚═╝  ╚═╝     ╚═════╝ ╚══════╝╚══════╝</pre>
+ ╚══╝╚══╝ ╚══════╝ ╚══╝╚══╝ ╚══════╝╚═╝  ╚═╝     ╚═════╝ ╚══════╝╚══════╝
+The open engineering foundation by Wewer Inc.
+</pre>
 
 <p align="center">
   <strong>Open-source plugins for <a href="https://claude.com/claude-code">Claude Code</a>, built and used daily at <a href="https://wewer.io">Wewer</a>.</strong>
