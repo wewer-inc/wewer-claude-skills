@@ -32,6 +32,10 @@ A release is an annotated tag named `<plugin>--v<version>` on the commit that se
 ```bash
 claude plugin test <plugin>         # run the plugin's tests
 claude plugin validate .            # validate the marketplace and every plugin
+npx -p typescript tsc -p <plugin>   # type-check
+gitleaks git --redact .             # no secrets in any commit
+semgrep scan --metrics=off --config p/typescript --config p/javascript \
+  --config p/nodejs --config p/security-audit --config p/secrets <plugin>   # static analysis
 # bump "version" in <plugin>/.claude-plugin/plugin.json and the Plugins table in README.md,
 # and add the release to <plugin>/CHANGELOG.md
 git commit -am "<plugin>: <what changed> (vX.Y.Z)"
