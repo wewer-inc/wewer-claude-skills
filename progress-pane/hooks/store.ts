@@ -46,6 +46,18 @@ export async function readPlan(
   }
 }
 
+// What a stored plan's status may be: what the tool sends, and 1.x's waiting.
+const PLAN_STATUSES = ['running', 'completed', 'waiting', 'idle']
+
+// Every string sent, on one line: a line break or tab becomes a space and
+// other control characters go, so no row the pane draws can break its frame.
+function oneLine(v: unknown): unknown {
+  if (typeof v === 'string') return v.replace(/[\r\n\t\v\f]+/g, ' ').replace(/[\x00-\x1f\x7f]/g, '')
+  if (Array.isArray(v)) return v.map(oneLine)
+  if (isObj(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, oneLine(x)]))
+  return v
+}
+
 // The shape the pane draws and the tool patches; a hand edit can break it.
 function isPlan(v: unknown): v is Progress {
   const opt = (x: unknown, ok: (x: unknown) => boolean) => x === undefined || ok(x)
@@ -56,7 +68,7 @@ function isPlan(v: unknown): v is Progress {
   return (
     isObj(v) &&
     isStr(v.title) &&
-    opt(v.status, isStr) &&
+    opt(v.status, s => PLAN_STATUSES.includes(s as string)) &&
     opt(v.phases, list(phase)) &&
     opt(v.tasks, t => isObj(t) && opt(t.heading, isStr) && list(task)(t.items)) &&
     ['now', 'next', 'started'].every(k => opt(v[k], isStr)) &&
@@ -116,7 +128,7 @@ export function isEmptyUpdate(u: object): boolean {
 // Applies one tool call to the stored plan. Pure: the caller reads and writes.
 export function applyUpdate(prev: Progress | null, u: ProgressUpdate, now: Date): { plan: Progress } | { error: string } {
   try {
-    const raw = u as Record<string, unknown>
+    const raw = oneLine(u) as Record<string, unknown>
     for (const k of Object.keys(raw)) {
       if (!(FIELDS as readonly string[]).includes(k)) throw new Invalid(`unknown field "${k}"`)
     }

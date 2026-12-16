@@ -36,6 +36,9 @@ const pct = (f: number) => `${Math.round(clamp(f) * 100)}%`
 
 // Glyphs every monospaced face has: printable ASCII and the plain box lines.
 const SAFE = /^[\x20-\x7e─│┌┐└┘·]$/
+// Control characters a hand-edited plan may hold: each drawn as one space,
+// so a line break can't split a row and the widths stay as measured.
+const CTRL = /[\x00-\x1f\x7f]/g
 
 function ago(saved: number, now: number): string {
   if (!saved) return ''
@@ -94,7 +97,7 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
         <Text wrap="truncate-end">
           {segs.map(g => (
             <Text color={g.c} bold={g.b}>
-              {g.t}
+              {g.t.replace(CTRL, ' ')}
             </Text>
           ))}
         </Text>
@@ -107,7 +110,7 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
         if (run) kids.push(<Text color={g.c} bold={g.b}>{run}</Text>)
         run = ''
       }
-      for (const ch of g.t) {
+      for (const ch of g.t.replace(CTRL, ' ')) {
         if (SAFE.test(ch)) {
           run += ch
           continue
@@ -184,7 +187,7 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
   const p = s.progress
   const system = view.settings.system ? s.system : []
   const questions = p?.waiting?.length ?? 0
-  const st = STATUS[questions > 0 ? 'waiting' : (p?.status ?? (p ? 'running' : 'idle'))]
+  const st = STATUS[questions > 0 ? 'waiting' : (p?.status ?? (p ? 'running' : 'idle'))] ?? STATUS.running
   const statusSegs: Seg[] = [{ t: `${st.icon} ${st.label}`, c: st.color, b: true }]
 
   if (p) {
@@ -195,6 +198,15 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
 
     const items = p.tasks?.items ?? []
     const tdone = items.filter(t => t.status === 'done').length
+    // Progress comes from the phases; a plan with only tasks counts its tasks,
+    // and a plan with neither shows no percentage.
+    const progress = phases.length ? overall : items.length ? tdone / items.length : null
+    const cur = items.find(t => t.status === 'active')
+    const tasksRow = (): Seg[] => [
+      { t: '  └ ', c: C.border },
+      { t: `${tdone}/${items.length} tasks`, c: C.good, b: true },
+      ...(cur ? [{ t: ' · ', c: C.dim }, { t: `${cur.id} ${cur.name}`, c: C.text }] : []),
+    ]
 
     // --- plan: the whole piece of work ---------------------------------
     const plan: Panel = {
@@ -205,7 +217,12 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
       prio: 100,
       keep: true,
     }
-    plan.rows.push({ segs: lr([{ t: p.title, c: C.text, b: true }], [{ t: pct(overall), c: C.accent, b: true }]), prio: 99 })
+    const titleSeg: Seg = { t: p.title, c: C.text, b: true }
+    plan.rows.push({ segs: progress === null ? [titleSeg] : lr([titleSeg], [{ t: pct(progress), c: C.accent, b: true }]), prio: 99 })
+    if (!phases.length && items.length) {
+      plan.rows.push({ segs: bar(tdone / items.length, inner, RAMP_PLAN), prio: 98 })
+      plan.rows.push({ segs: tasksRow(), prio: 91 })
+    }
     if (phases.length) {
       plan.rows.push({ segs: bar(overall, inner, RAMP_PLAN), prio: 98 })
       plan.rows.push({
@@ -227,15 +244,7 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
         plan.rows.push({ segs: [...label, { t: ' ' }, ...bar(f, bw, active ? RAMP_LOAD : [col]), { t: pct(f).padStart(5), c: col }], prio: active ? 92 : 86 })
         if (active && items.length && !tasksShown) {
           tasksShown = true
-          const cur = items.find(t => t.status === 'active')
-          plan.rows.push({
-            segs: [
-              { t: '  └ ', c: C.border },
-              { t: `${tdone}/${items.length} tasks`, c: C.good, b: true },
-              ...(cur ? [{ t: ' · ', c: C.dim }, { t: `${cur.id} ${cur.name}`, c: C.text }] : []),
-            ],
-            prio: 91,
-          })
+          plan.rows.push({ segs: tasksRow(), prio: 91 })
         }
         if (ph.note && active) plan.rows.push({ segs: [{ t: '  └ ', c: C.border }, { t: ph.note, c: C.label }], prio: 84 })
       }

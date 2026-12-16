@@ -72,3 +72,17 @@ test('a plan of the wrong shape draws no plan boxes, meters still drawn', async 
   const { titles } = await mountPane($, 44, 30)
   expect(titles).toEqual(['session', 'system'])
 })
+
+test('a hand-edited status outside the list draws the meters, no plan', async ($, on) => {
+  setup(on, { id: 'W', files: { [`${SESSIONS}/W.json`]: '{"title":"Hand edit","status":"done"}' } })
+  const { titles } = await mountPane($, 44, 30)
+  expect(titles).toEqual(['session', 'system'])
+})
+
+test('line breaks in a hand-edited plan never break the frame', async ($, on) => {
+  const p = plan('Edited', { now: 'one\ntwo', waiting: ['Which?\n1. A\n2. B'], notes: ['x\ty'] })
+  setup(on, { id: 'W', files: { [`${SESSIONS}/W.json`]: p } })
+  const { rows } = await mountPane($, 44, 30)
+  for (const r of rows) expect(/[\x00-\x1f\x7f]/.test(r)).toBe(false)
+  expect(rows.length <= 30).toBe(true)
+})

@@ -29,13 +29,16 @@ test('parses Linux output twice', async () => {
 const WIN_OUT =
   'cpupct 12\r\n@@MemTotal: 33554432 kB\r\nMemAvailable: 16777216 kB\r\nSwapTotal: 4194304 kB\r\nSwapFree: 3145728 kB\r\n@@Filesystem 1024-blocks Used Available Capacity Mounted\r\nC: 488245288 200000000 288245288 41% C:\r\n'
 
-test('system command per platform', async () => {
-  const win = systemCommand('windows')
-  expect(win.argv.slice(0, 4)).toEqual(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command'])
+test('system command per platform, by full path from a fixed folder', async () => {
+  const win = systemCommand('windows', 'D:\\Win')
+  expect(win.argv.slice(0, 4)).toEqual(['D:\\Win\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', '-NoProfile', '-NonInteractive', '-Command'])
+  expect(win.cwd).toBe('D:\\Win')
   expect(win.intervalMs).toBe(10000)
+  expect(systemCommand('windows', undefined).argv[0]).toBe('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe')
   for (const p of ['linux', 'wsl', 'macos', undefined]) {
-    expect(systemCommand(p).argv[0]).toBe('sh')
-    expect(systemCommand(p).intervalMs).toBe(3000)
+    expect(systemCommand(p, undefined).argv[0]).toBe('/bin/sh')
+    expect(systemCommand(p, undefined).cwd).toBe('/')
+    expect(systemCommand(p, undefined).intervalMs).toBe(3000)
   }
 })
 
@@ -49,9 +52,10 @@ test('parses Windows output', async () => {
 })
 
 test('Windows pane never runs sh', async ($, on) => {
-  const { runs } = setup(on, { platform: 'windows', run: argv => (argv[0] === 'powershell.exe' ? WIN_OUT : '') })
+  const ps = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'
+  const { runs } = setup(on, { platform: 'windows', run: argv => (argv[0] === ps ? WIN_OUT : '') })
   const { lines } = await mountPane($, 44, 40)
-  expect(runs.some(a => a[0] === 'sh')).toBe(false)
-  expect(runs.some(a => a[0] === 'powershell.exe')).toBe(true)
+  expect(runs.some(a => /(^|\/)sh$/.test(a[0]!))).toBe(false)
+  expect(runs.some(a => a[0] === ps)).toBe(true)
   expect(lines.join('\n').includes('16.0G/32.0G')).toBe(true)
 })

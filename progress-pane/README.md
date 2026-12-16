@@ -112,7 +112,7 @@ Each session's plan is a file of its own:
 ~/.claude/progress/sessions/<session id>.json
 ```
 
-On Windows that is `%USERPROFILE%\.claude\progress\sessions\`. When `CLAUDE_CONFIG_DIR` is set, it replaces `~/.claude`. Plans untouched for 30 days are deleted when a session starts, except the plan of the session being started.
+`~` is your `HOME` folder, or on Windows `%USERPROFILE%` when `HOME` isn't set, so usually `%USERPROFILE%\.claude\progress\sessions\`. When `CLAUDE_CONFIG_DIR` is set, it replaces `~/.claude`. Plans untouched for 30 days are deleted when a session starts, except the plan of the session being started.
 
 When the conversation changes inside a session:
 
@@ -134,7 +134,7 @@ You don't need to write this file: the tool does. It is plain JSON, so you can r
 | `title`     | string, required                        | The plan's heading |
 | `status`    | `running` \| `completed` \| `idle`      | The status badge. Defaults to Running when a plan exists; any `waiting` entry overrides it with **Waiting on you** |
 | `phases[]`  | `{ name, weight?, done, total, note? }` | One bar per phase. Overall progress is the average of `done / total` weighted by `weight` (default 1). A phase with `0 < done < total` is active |
-| `tasks`     | `{ heading, items[] }`                  | Under the first active phase: "n/m tasks" and the item whose `status` is `active` |
+| `tasks`     | `{ heading, items[] }`                  | Under the first active phase: "n/m tasks" and the item whose `status` is `active`. A plan with tasks and no phases takes its percentage from the tasks |
 | `started`   | string                                  | "since …" beside the phase count |
 | `now`       | string                                  | One line: what's happening |
 | `next`      | string                                  | One line: what comes after |
@@ -148,7 +148,7 @@ The full types are in [`types/index.d.ts`](types/index.d.ts).
 
 ## Settings
 
-Change them in the `/plugin` menu, or ask Claude, for example *"turn on the changes box in my pane"*. Both write the same setting, and the pane reloads with it.
+Change them in `/config`, or ask Claude, for example *"turn on the changes box in my pane"*. Both write the same setting, and the pane reloads with it.
 
 | Setting   | Default  | What it does |
 | --------- | -------- | ------------ |
@@ -173,7 +173,7 @@ Version 1.x read one plan per project from `~/.claude/progress/<slug>.json`, and
 
 Everything stays on your machine, and the pane makes no network requests. It writes only its own plan files in `~/.claude/progress/sessions/`. It reads:
 
-- the session's usage figures, from Claude Code;
+- the session's usage figures, and its folder and git branch for the top line, from Claude Code;
 - system load from `/proc` and `df` on Linux and WSL, `sysctl`, `vm_stat`, `ps` and `df` on macOS, and Windows' own CIM classes through PowerShell on Windows;
 - with the changes box on, the git status of the session's repository, which Claude Code answers only for a workspace you have trusted. The pane never runs git itself.
 
@@ -187,12 +187,12 @@ Everything stays on your machine, and the pane makes no network requests. It wri
 | `hooks/hooks.json`            | Loads `register.tsx` |
 | `hooks/register.tsx`          | Wiring: session start and swaps, sampling, the tools, the pane |
 | `hooks/store.ts`              | Plan files: reading, updating, swaps and cleanup |
-| `hooks/tools.ts`              | The `progress` and `pane_settings` tools |
+| `hooks/tools.ts`              | The `progress` tool |
 | `hooks/draw.tsx`              | Drawing the pane, and fitting it to the window |
 | `hooks/system.ts`             | CPU, RAM, swap and disk on each platform |
 | `hooks/changes.ts`            | The changes box |
 | `hooks/pathline.ts`           | The folder and branch line |
-| `hooks/settings.ts`           | The settings and `pane_settings` |
+| `hooks/settings.ts`           | The settings and the `pane_settings` tool |
 | `types/index.d.ts`            | Plan file, update and snapshot types |
 | `tests/`                      | Tests for each of the above, at many pane sizes, on both surfaces |
 

@@ -165,3 +165,23 @@ test('a short pane keeps the first open questions', async ($, on) => {
   expect(lines.some(l => l.includes('30. Question 30'))).toBe(false)
   await ui.unmount()
 })
+
+test('a plan with tasks and no phases shows task progress', async ($, on) => {
+  const items = [
+    { id: '1', name: 'Repro', status: 'done' },
+    { id: '2', name: 'Fix', status: 'active' },
+    { id: '3', name: 'Test', status: 'todo' },
+  ]
+  setup(on, { files: planFiles({ title: 'Fix login bug', tasks: { heading: 'h', items } }) })
+  const { lines, ui } = await mountPane($, 44, 30)
+  expect(lines.find(l => l.includes('Fix login bug'))!.includes('33%')).toBe(true)
+  expect(lines.some(l => l.includes('1/3 tasks') && l.includes('2 Fix'))).toBe(true)
+  await ui.unmount()
+})
+
+test('a plan with only a title shows no percentage', async ($, on) => {
+  setup(on, { files: planFiles({ title: 'Just a title' }) })
+  const { lines, ui } = await mountPane($, 44, 30)
+  expect(/\d+%/.test(lines.find(l => l.includes('Just a title'))!)).toBe(false)
+  await ui.unmount()
+})

@@ -162,3 +162,22 @@ test('prune keeps this session\'s plan however old, and sweeps stale temp files'
   await start($)
   expect(removed).toEqual([`${SESSIONS}/gone.json.tmp`])
 })
+
+test('a hand-edited status outside the list is refused until reset', async ($, on) => {
+  const bad = '{"title":"Hand edit","status":"done"}'
+  const { files } = setup(on, { id: 'S1', files: { [FILE]: bad } })
+  await start($)
+  expect(denyText(await call($, { log: 'x' }))).toBe(UNREADABLE)
+  expect(files.get(FILE)!.text).toBe(bad)
+})
+
+test('line breaks in sent text become spaces, and the pane stays in its frame', async ($, on) => {
+  const { files } = setup(on, { id: 'S1' })
+  const { ui } = await mountPane($, 44, 30)
+  await call($, { title: 'Pick\none', now: 'a\r\nb', ask: 'Which approach?\n1. Rewrite\n2. Patch', log: 'tab\there' })
+  const p = JSON.parse(files.get(FILE)!.text)
+  expect([p.title, p.now, p.waiting[0], p.log[0].text]).toEqual(['Pick one', 'a b', 'Which approach? 1. Rewrite 2. Patch', 'tab here'])
+  expect(denyText(await call($, { answered: 'Which approach?\n1. Rewrite\n2. Patch' }))).toBe(null)
+  expect(JSON.parse(files.get(FILE)!.text).waiting).toEqual([])
+  await ui.unmount()
+})

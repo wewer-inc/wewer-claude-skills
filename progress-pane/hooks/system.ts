@@ -89,12 +89,19 @@ export const WINDOWS_PS = [
 ].join('; ')
 
 // What to run for the meters, and how often: PowerShell starts slowly, so
-// Windows samples every 10 seconds instead of every 3.
-export function systemCommand(platform: string | undefined): { argv: string[]; intervalMs: number; timeoutMs: number } {
+// Windows samples every 10 seconds instead of every 3. Each is named by its
+// full path and run from a system folder, so a program of the same name in
+// the session's folder is never picked instead.
+export function systemCommand(
+  platform: string | undefined,
+  systemRoot: string | undefined,
+): { argv: string[]; cwd: string; intervalMs: number; timeoutMs: number } {
   if (platform === 'windows') {
-    return { argv: ['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', WINDOWS_PS], intervalMs: 10000, timeoutMs: 8000 }
+    const root = (systemRoot || 'C:\\Windows').replace(/[\\/]+$/, '')
+    const ps = `${root}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`
+    return { argv: [ps, '-NoProfile', '-NonInteractive', '-Command', WINDOWS_PS], cwd: root, intervalMs: 10000, timeoutMs: 8000 }
   }
-  return { argv: ['sh', '-c', SYSTEM_SH], intervalMs: 3000, timeoutMs: 2000 }
+  return { argv: ['/bin/sh', '-c', SYSTEM_SH], cwd: '/', intervalMs: 3000, timeoutMs: 2000 }
 }
 
 let lastMeters: Meter[] = []
@@ -103,13 +110,14 @@ let running: Promise<Meter[]> | null = null
 
 // The machine's meters, sampled at most once per interval; one run at a time.
 export function sampleSystem($: EngineInterface, platform: string | undefined): Promise<Meter[]> {
-  const cmd = systemCommand(platform)
   if (running) return running
-  if (Date.now() - lastAt < cmd.intervalMs - 250) return Promise.resolve(lastMeters)
+  if (Date.now() - lastAt < (platform === 'windows' ? 10000 : 3000) - 250) return Promise.resolve(lastMeters)
   lastAt = Date.now()
   running = (async () => {
     try {
-      const r = await $.process.run(cmd.argv, { timeoutMs: cmd.timeoutMs })
+      const systemRoot = platform === 'windows' ? await $.env.get('SystemRoot').catch(() => undefined) : undefined
+      const cmd = systemCommand(platform, systemRoot)
+      const r = await $.process.run(cmd.argv, { cwd: cmd.cwd, timeoutMs: cmd.timeoutMs })
       const [stat = '', mem = '', df = ''] = r.stdout.split('@@')
       lastMeters = parseSystem(stat, mem, df)
     } catch {
