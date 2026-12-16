@@ -12,6 +12,24 @@ export type Progress = {
   log?: { at?: string; text: string }[]
   waiting?: string[]
 }
+// What one call of the `progress` tool may send. Whole values replace what is
+// stored; `phase`, `task`, `ask`, `answered` and `log` patch it.
+export type ProgressUpdate = {
+  title?: string
+  status?: 'running' | 'completed' | 'idle'
+  phases?: Phase[]
+  tasks?: { heading: string; items: Task[] }
+  now?: string
+  next?: string
+  notes?: string[]
+  waiting?: string[]
+  phase?: { name: string; done?: number; total?: number; note?: string }[]
+  task?: { id: string; status?: Task['status']; name?: string }[]
+  ask?: string | string[]
+  answered?: string | number | (string | number)[]
+  log?: string | string[]
+  reset?: boolean
+}
 export type Meter = { label: string; used: number; detail: string }
 export type Snapshot = {
   progress: Progress | null

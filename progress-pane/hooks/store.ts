@@ -1,6 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
-import type { Progress } from '../types'
+import type { Phase, Progress, ProgressUpdate, Task } from '../types'
 
 // Plans live one per session, at <config root>/progress/sessions/<id>.json.
 
@@ -38,4 +38,152 @@ export async function readPlan(
   } catch {
     return { progress: null, savedAt, isCorrupt: true }
   }
+}
+
+// ---- plan updates ------------------------------------------------------------
+
+const FIELDS = ['title', 'status', 'phases', 'tasks', 'now', 'next', 'notes', 'waiting', 'phase', 'task', 'ask', 'answered', 'log', 'reset'] as const
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const LOG_KEEP = 20
+
+class Invalid extends Error {}
+
+const isStr = (v: unknown): v is string => typeof v === 'string'
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+
+function need<T>(ok: boolean, k: string, what: string, v: unknown): T {
+  if (!ok) throw new Invalid(`"${k}" must be ${what}`)
+  return v as T
+}
+const str = (k: string, v: unknown) => need<string>(isStr(v), k, 'a string', v)
+const num = (k: string, v: unknown) => need<number>(isNum(v), k, 'a number', v)
+const list = (k: string, v: unknown) => need<unknown[]>(Array.isArray(v), k, 'a list', v)
+const strs = (k: string, v: unknown) => list(k, v).map(x => str(k, x))
+const oneOrMany = (k: string, v: unknown): string[] =>
+  isStr(v) ? [v] : need<unknown[]>(Array.isArray(v), k, 'a string or a list', v).map(x => str(k, x))
+
+function phaseOf(v: unknown): Phase {
+  if (!isObj(v)) throw new Invalid('"phases" must be a list of { name, done, total }')
+  const ph: Phase = { name: str('name', v.name), done: num('done', v.done), total: num('total', v.total) }
+  if (v.weight !== undefined) ph.weight = num('weight', v.weight)
+  if (v.note !== undefined) ph.note = str('note', v.note)
+  return ph
+}
+
+const STATUSES = ['done', 'active', 'todo'] as const
+function taskStatus(v: unknown): Task['status'] {
+  if (!STATUSES.includes(v as Task['status'])) throw new Invalid('task status must be done, active or todo')
+  return v as Task['status']
+}
+function taskOf(v: unknown): Task {
+  if (!isObj(v)) throw new Invalid('"tasks" items must be { id, name, status }')
+  return { id: str('id', isNum(v.id) ? String(v.id) : v.id), name: str('name', v.name), status: taskStatus(v.status ?? 'todo') }
+}
+
+const two = (n: number) => String(n).padStart(2, '0')
+
+export function isEmptyUpdate(u: object): boolean {
+  return Object.values(u).every(v => v === undefined)
+}
+
+// Applies one tool call to the stored plan. Pure: the caller reads and writes.
+export function applyUpdate(prev: Progress | null, u: ProgressUpdate, now: Date): { plan: Progress } | { error: string } {
+  try {
+    const raw = u as Record<string, unknown>
+    for (const k of Object.keys(raw)) {
+      if (!(FIELDS as readonly string[]).includes(k)) throw new Invalid(`unknown field "${k}"`)
+    }
+    if (raw.reset !== undefined) need<boolean>(typeof raw.reset === 'boolean', 'reset', 'true or false', raw.reset)
+    const base = raw.reset === true ? null : prev
+    if (!base && raw.title === undefined) throw new Invalid('a new plan needs a title')
+    const p: Progress = base ? structuredClone(base) : ({} as Progress)
+
+    // 2. whole values
+    if (raw.title !== undefined) p.title = str('title', raw.title)
+    if (raw.status !== undefined) {
+      if (!['running', 'completed', 'idle'].includes(raw.status as string)) throw new Invalid('status must be running, completed or idle')
+      p.status = raw.status as Progress['status']
+    }
+    if (raw.phases !== undefined) p.phases = list('phases', raw.phases).map(phaseOf)
+    if (raw.tasks !== undefined) {
+      const t = need<Record<string, unknown>>(isObj(raw.tasks), 'tasks', 'an object with heading and items', raw.tasks)
+      p.tasks = { heading: str('heading', t.heading ?? 'Tasks'), items: list('items', t.items).map(taskOf) }
+    }
+    if (raw.now !== undefined) p.now = str('now', raw.now)
+    if (raw.next !== undefined) p.next = str('next', raw.next)
+    if (raw.notes !== undefined) p.notes = strs('notes', raw.notes)
+    if (raw.waiting !== undefined) p.waiting = strs('waiting', raw.waiting)
+
+    // 3. phase patches, by name
+    if (raw.phase !== undefined) {
+      for (const v of list('phase', raw.phase)) {
+        if (!isObj(v)) throw new Invalid('"phase" must be a list of { name, done?, total?, note? }')
+        const name = str('name', v.name)
+        const ph = p.phases?.find(x => x.name === name)
+        if (!ph) throw new Invalid(`no phase named "${name}"`)
+        if (v.done !== undefined) ph.done = num('done', v.done)
+        if (v.total !== undefined) ph.total = num('total', v.total)
+        if (v.note !== undefined) ph.note = str('note', v.note)
+      }
+    }
+
+    // 4. task patches, by id; an unknown id is added
+    if (raw.task !== undefined) {
+      for (const v of list('task', raw.task)) {
+        if (!isObj(v)) throw new Invalid('"task" must be a list of { id, status?, name? }')
+        const id = str('id', isNum(v.id) ? String(v.id) : v.id)
+        p.tasks ??= { heading: 'Tasks', items: [] }
+        const t = p.tasks.items.find(x => x.id === id)
+        if (t) {
+          if (v.status !== undefined) t.status = taskStatus(v.status)
+          if (v.name !== undefined) t.name = str('name', v.name)
+        } else {
+          if (v.name === undefined) throw new Invalid(`task "${id}" is new and needs a name`)
+          p.tasks.items.push({ id, name: str('name', v.name), status: taskStatus(v.status ?? 'todo') })
+        }
+      }
+    }
+
+    // 5. questions asked, 6. questions answered
+    if (raw.ask !== undefined) {
+      const w = (p.waiting ??= [])
+      for (const q of oneOrMany('ask', raw.ask)) if (!w.includes(q)) w.push(q)
+    }
+    if (raw.answered !== undefined) {
+      const a = raw.answered
+      const items = isStr(a) || isNum(a) ? [a] : need<unknown[]>(Array.isArray(a), 'answered', 'a string, a number or a list', a)
+      const w = p.waiting ?? []
+      const gone = new Set<string>()
+      for (const x of items) {
+        if (isNum(x)) {
+          const q = w[x - 1]
+          if (q !== undefined) gone.add(q)
+        } else gone.add(str('answered', x))
+      }
+      p.waiting = w.filter(q => !gone.has(q))
+    }
+
+    // 7. log, 8. started
+    if (raw.log !== undefined) {
+      const at = `${two(now.getHours())}:${two(now.getMinutes())}`
+      p.log = [...(p.log ?? []), ...oneOrMany('log', raw.log).map(text => ({ at, text }))].slice(-LOG_KEEP)
+    }
+    p.started ??= `${MONTHS[now.getMonth()]} ${now.getDate()}`
+    return { plan: p }
+  } catch (e) {
+    if (e instanceof Invalid) return { error: e.message }
+    throw e
+  }
+}
+
+export function summarize(p: Progress): string {
+  const parts: string[] = []
+  const phases = p.phases ?? []
+  if (phases.length) parts.push(`${phases.filter(ph => ph.total && ph.done >= ph.total).length}/${phases.length} phases`)
+  const items = p.tasks?.items ?? []
+  if (items.length) parts.push(`${items.filter(t => t.status === 'done').length}/${items.length} tasks`)
+  const q = p.waiting?.length ?? 0
+  parts.push(q ? `${q} open question${q === 1 ? '' : 's'}` : 'no open questions')
+  return `Progress updated: ${parts.join(', ')}.`
 }
