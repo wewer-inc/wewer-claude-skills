@@ -187,6 +187,16 @@ export async function mountPane(
 ): Promise<{ rows: string[]; lines: string[]; titles: string[]; ui: any }> {
   await start($, surface)
   await $.command.run({ command: 'progress' })
+  return mountOnly($, cols, rows, surface)
+}
+
+// Mounts the pane on a surface without refreshing the snapshot first.
+export async function mountOnly(
+  $: any,
+  cols: number,
+  rows: number,
+  surface: 'terminal' | 'desktop' = 'terminal',
+): Promise<{ rows: string[]; lines: string[]; titles: string[]; ui: any }> {
   const ui = await $.ui.mount({
     plugin: 'progress-pane',
     component: 'Pane',

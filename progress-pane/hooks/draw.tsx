@@ -34,6 +34,9 @@ const STATUS = {
 
 const pct = (f: number) => `${Math.round(clamp(f) * 100)}%`
 
+// Glyphs every monospaced face has: printable ASCII and the plain box lines.
+const SAFE = /^[\x20-\x7e─│┌┐└┘·]$/
+
 function ago(saved: number, now: number): string {
   if (!saved) return ''
   const mins = Math.max(0, Math.floor((now - saved) / 60000))
@@ -81,15 +84,51 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
     if (left > 0) out.push({ t: ' '.repeat(left) })
     return out
   }
-  const draw = (segs: Seg[]) => (
-    <Text wrap="truncate-end">
-      {segs.map(g => (
-        <Text color={g.c} bold={g.b}>
-          {g.t}
+  // The terminal draws a row as one Text. The desktop app draws it on its
+  // monospaced face, and puts each glyph that face may lack in a one-cell Box,
+  // so a fallback font's width can't shift the row.
+  const desktop = view.surface === 'desktop'
+  const draw = (segs: Seg[]) => {
+    if (!desktop) {
+      return (
+        <Text wrap="truncate-end">
+          {segs.map(g => (
+            <Text color={g.c} bold={g.b}>
+              {g.t}
+            </Text>
+          ))}
         </Text>
-      ))}
-    </Text>
-  )
+      )
+    }
+    const kids: unknown[] = []
+    for (const g of segs) {
+      let run = ''
+      const flush = () => {
+        if (run) kids.push(<Text color={g.c} bold={g.b}>{run}</Text>)
+        run = ''
+      }
+      for (const ch of g.t) {
+        if (SAFE.test(ch)) {
+          run += ch
+          continue
+        }
+        flush()
+        kids.push(
+          <Box width={1}>
+            <Text color={g.c} bold={g.b}>
+              {ch}
+            </Text>
+          </Box>,
+        )
+      }
+      flush()
+    }
+    return (
+      <Box flexDirection="row" height={1}>
+        {kids as never}
+      </Box>
+    )
+  }
   // Right-aligned value after a left part, filling the inner width.
   const lr = (left: Seg[], right: Seg[]): Seg[] => {
     const gap = inner - len(left) - len(right)
@@ -354,7 +393,7 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
     out.push(draw(bottom(pn)))
   }
   return (
-    <Box flexDirection="column" backgroundColor={BG}>
+    <Box flexDirection="column" backgroundColor={BG} mono>
       {out as never}
     </Box>
   )
