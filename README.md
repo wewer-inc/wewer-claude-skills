@@ -25,9 +25,9 @@ Every plugin here does one job, explains what it reads and writes, and is versio
 
 | Plugin                               | Kind | What it does                                                                         | Version |
 | ------------------------------------ | ---- | ------------------------------------------------------------------------------------ | ------- |
-| [**progress-pane**](progress-pane/)  | Mod  | A btop-style side pane: plan progress, open questions, session usage and system load | `2.0.0` beta |
+| [**progress-pane**](progress-pane/)  | Mod  | A btop-style side pane: plan progress, open questions, session usage and system load | `2.0.0-beta.1` |
 
-A plugin marked beta is new and has been tried on only a few setups. Its README says which, and what to keep in mind.
+A version ending in `-beta` is new and has been tried on only a few setups. Its README says which, and what to keep in mind.
 
 ---
 
@@ -110,9 +110,9 @@ Each plugin is versioned on its own, and every release is tagged `<plugin>--v<ve
 │   │   └── plugin.json      # Name, version, description, license
 │   ├── hooks/               # The plugin's code
 │   ├── tests/               # Its tests
+│   ├── CHANGELOG.md         # Every release, newest first
 │   └── README.md            # Install, usage and configuration
 ├── assets/                  # Screenshots for the READMEs, kept out of plugin installs
-├── docs/                    # Design docs for upcoming versions
 ├── CLAUDE.md                # Conventions and release steps for maintainers and AI agents
 ├── SECURITY.md              # How to report a vulnerability
 ├── LICENSE

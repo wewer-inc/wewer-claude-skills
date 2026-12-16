@@ -2,7 +2,7 @@
 
 > A btop-style side pane for Claude Code, in the terminal and the desktop app. See where a long piece of work stands, what Claude is waiting on you for, and how much of your context and machine it is using, without asking.
 
-Part of [**wewer-claude-skills**](../) · Apache 2.0 · v2.0.0 (beta)
+Part of [**wewer-claude-skills**](../) · Apache 2.0 · v2.0.0-beta.1 · [Changelog](CHANGELOG.md)
 
 ![progress-pane beside a Claude Code session: the plan with its phases and tasks, recent activity, an open question, and session and system meters](../assets/progress-pane/hero.png)
 
