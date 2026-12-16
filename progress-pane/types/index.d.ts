@@ -36,6 +36,12 @@ export type Changes = { files: number; added: number; removed: number; unpushed:
 // The pane's userConfig fields, as register() reads them.
 export type Settings = { changes: boolean; system: boolean; open: 'always' | 'plan' | 'manual' }
 export type Meter = { label: string; used: number; detail: string }
+// The desktop app's checklist for the current request, as the pane copies it
+// from the app's own task list tool.
+export type Checklist = {
+  intro: string
+  items: { content: string; status: 'pending' | 'in_progress' | 'completed' }[]
+}
 export type Snapshot = {
   progress: Progress | null
   file: string
@@ -54,6 +60,6 @@ export type Snapshot = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'progress-pane': { snap: Shaped<Snapshot | null> }
+    'progress-pane': { snap: Shaped<Snapshot | null>; checklist: Checklist | null }
   }
 }

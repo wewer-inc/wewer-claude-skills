@@ -3,6 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Meter, Progress, ProgressUpdate, Settings } from '../types'
 import { sampleChanges } from './changes'
+import { APP_CHECKLIST, applyChecklist } from './checklist'
 import { BG, C, drawPane } from './draw'
 import { DEFAULTS, readSettings, savedText, settingsUpdate, SETTINGS_TOOL } from './settings'
 import { applyUpdate, classifySwap, configRoot, isEmptyUpdate, movePlan, planFile, pruneOld, readPlan, sessionsDir, summarize, writeSerial } from './store'
@@ -18,6 +19,8 @@ import { PROGRESS_TOOL } from './tools'
 const PANE = 'progress-pane'
 const TITLE = 'Progress'
 const snap = atom({ plugin: 'progress-pane', key: 'snap' } as const, null, { shape: 'snap-2' })
+// The desktop app's checklist, copied from its own tool's calls.
+const checklist = atom({ plugin: 'progress-pane', key: 'checklist' } as const, null)
 
 // Background work: a failure here (a session ending mid-sample) is dropped.
 const quiet = (p: Promise<unknown>) => void p.catch(() => undefined)
@@ -27,9 +30,10 @@ let settings: Settings = DEFAULTS
 
 const openPane = ($: EngineInterface) => $.ui.open({ id: PANE, title: TITLE, backgroundColor: BG })
 
-// With open: plan, the pane opens the first time this session has a plan.
+// With open: plan, the pane opens the first time this session has a plan
+// (or the desktop app's checklist).
 let planOpened = false
-function openForPlan($: EngineInterface, progress: Progress | null): void {
+function openForPlan($: EngineInterface, progress: unknown): void {
   if (settings.open !== 'plan' || planOpened || !progress) return
   planOpened = true
   quiet(openPane($))
@@ -195,6 +199,20 @@ export const register: Register = (on, options) => {
     }
     return { result: savedText(u.set) }
   }).catch(() => ({ deny: 'The progress pane could not save the setting. Try again.' }))
+
+  // The desktop app's checklist: every call goes through untouched; once the
+  // app has taken it, the pane copies it.
+  on('tool.call', { tool: APP_CHECKLIST }, async ($, e, next) => {
+    const r = await next(e)
+    if (r.deny === undefined && !r.isError) {
+      const { tool: _tool, tool_use_id: _id, agentId, requestMeta: _meta, consent: _consent, ...input } = e as Record<string, unknown>
+      if (!agentId) {
+        const list = await update($, checklist, cur => applyChecklist(cur, input))
+        openForPlan($, list)
+      }
+    }
+    return r
+  }).catch(($, e, next) => next(e))
 
   // After any tool call: refresh the changes box, which the call may change.
   on('tool.call', async ($, e, next) => {
