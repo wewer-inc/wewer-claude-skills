@@ -6,7 +6,7 @@ import { sampleChanges } from './changes'
 import { BG, C, drawPane } from './draw'
 import { DEFAULTS, readSettings, savedText, settingsUpdate, SETTINGS_TOOL } from './settings'
 import { applyUpdate, classifySwap, configRoot, isEmptyUpdate, movePlan, planFile, pruneOld, readPlan, sessionsDir, summarize, writeSerial } from './store'
-import { clamp, parseSystem, SYSTEM_SH } from './system'
+import { clamp, sampleSystem } from './system'
 import { PROGRESS_TOOL } from './tools'
 
 // progress-pane 2.0: a side pane per session. It shows this session's plan,
@@ -70,21 +70,12 @@ export async function refreshChanges($: EngineInterface): Promise<void> {
   await update($, snap, prev => (prev ? { ...prev, changes } : prev))
 }
 
-async function sample($: EngineInterface): Promise<void> {
-  const { file, progress, savedAt } = await findPlan($)
+// The engine's platform, asked once per load: it picks the meters' sampler.
+let platform: Promise<string | undefined> | null = null
+const platformOf = ($: EngineInterface) => (platform ??= $.session.info().then(i => i.platform, () => undefined))
 
-  let system: Meter[] = []
-  if (settings.system) {
-    try {
-      const r = await $.process.run(['sh', '-c', SYSTEM_SH], {
-        timeoutMs: 2000,
-      })
-      const [stat = '', mem = '', df = ''] = r.stdout.split('@@')
-      system = parseSystem(stat, mem, df)
-    } catch {
-      system = []
-    }
-  }
+async function sample($: EngineInterface): Promise<void> {
+  const system: Meter[] = settings.system ? await sampleSystem($, await platformOf($)) : []
 
   const session: Meter[] = []
   let cost: string | undefined
@@ -106,6 +97,9 @@ async function sample($: EngineInterface): Promise<void> {
   }
 
   const where = await place($)
+  // The plan is read last: the meters can take seconds (PowerShell on
+  // Windows), and a plan read before them could undo a newer tool write.
+  const { file, progress, savedAt } = await findPlan($)
   await update($, snap, prev => ({ progress, file, savedAt, checkedAt: Date.now(), system, session, cost, ...where, changes: settings.changes ? (prev?.changes ?? null) : null }))
   if (settings.changes && Date.now() - lastChanges >= CHANGES_EVERY) quiet(refreshChanges($))
   openForPlan($, progress)
@@ -130,6 +124,7 @@ export const register: Register = (on, options) => {
   settings = readSettings(options)
   planOpened = false
   lastChanges = 0
+  platform = null
 
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'progress', description: 'Open the progress pane' })

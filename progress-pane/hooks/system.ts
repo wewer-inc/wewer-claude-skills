@@ -1,3 +1,5 @@
+import type { EngineInterface } from 'claude-code'
+
 import type { Meter } from '../types'
 
 let lastCpu: { idle: number; total: number } | null = null
@@ -64,4 +66,58 @@ export function parseSystem(stat: string, mem: string, df: string): Meter[] {
     if (size > 0) out.push({ label: 'Disk', used: clamp(used / size), detail: `${gib(used)}/${gib(size)}` })
   }
   return out
+}
+
+// Windows: PowerShell 5.1, which every Windows has, printing the same shape.
+// CPU from Win32_Processor, RAM in kB from Win32_OperatingSystem, swap in MB
+// from Win32_PageFileUsage, and the system drive in bytes from Win32_LogicalDisk.
+export const WINDOWS_PS = [
+  "$ErrorActionPreference='SilentlyContinue'",
+  '$c=(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average',
+  '"cpupct $([int]$c)"',
+  '$o=Get-CimInstance Win32_OperatingSystem',
+  '"@@MemTotal: $($o.TotalVisibleMemorySize) kB"',
+  '"MemAvailable: $($o.FreePhysicalMemory) kB"',
+  '$pt=[long]0; $pu=[long]0',
+  'foreach($p in @(Get-CimInstance Win32_PageFileUsage)){ $pt+=$p.AllocatedBaseSize; $pu+=$p.CurrentUsage }',
+  '"SwapTotal: $($pt*1024) kB"',
+  '"SwapFree: $(($pt-$pu)*1024) kB"',
+  "$d=Get-CimInstance Win32_LogicalDisk -Filter \"DeviceID='$env:SystemDrive'\"",
+  '$s=[long]($d.Size/1024); $f=[long]($d.FreeSpace/1024); $u=$s-$f',
+  '"@@Filesystem 1024-blocks Used Available Capacity Mounted"',
+  '"$($d.DeviceID) $s $u $f $([int]($u*100/[math]::Max($s,1)))% $($d.DeviceID)"',
+].join('; ')
+
+// What to run for the meters, and how often: PowerShell starts slowly, so
+// Windows samples every 10 seconds instead of every 3.
+export function systemCommand(platform: string | undefined): { argv: string[]; intervalMs: number; timeoutMs: number } {
+  if (platform === 'windows') {
+    return { argv: ['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', WINDOWS_PS], intervalMs: 10000, timeoutMs: 8000 }
+  }
+  return { argv: ['sh', '-c', SYSTEM_SH], intervalMs: 3000, timeoutMs: 2000 }
+}
+
+let lastMeters: Meter[] = []
+let lastAt = 0
+let running: Promise<Meter[]> | null = null
+
+// The machine's meters, sampled at most once per interval; one run at a time.
+export function sampleSystem($: EngineInterface, platform: string | undefined): Promise<Meter[]> {
+  const cmd = systemCommand(platform)
+  if (running) return running
+  if (Date.now() - lastAt < cmd.intervalMs - 250) return Promise.resolve(lastMeters)
+  lastAt = Date.now()
+  running = (async () => {
+    try {
+      const r = await $.process.run(cmd.argv, { timeoutMs: cmd.timeoutMs })
+      const [stat = '', mem = '', df = ''] = r.stdout.split('@@')
+      lastMeters = parseSystem(stat, mem, df)
+    } catch {
+      lastMeters = []
+    } finally {
+      running = null
+    }
+    return lastMeters
+  })()
+  return running
 }
