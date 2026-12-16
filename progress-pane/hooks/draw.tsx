@@ -242,6 +242,33 @@ export function drawPane(el: { Box: any; Text: any }, s: Snapshot, view: View): 
       prio: prioOf(m, i),
     }))
   }
+  // --- changes: optional, inside a repository ----------------------------
+  const ch = view.settings.changes ? s.changes : null
+  if (ch) {
+    const n = (k: number, word: string) => `${k} ${word}${k === 1 ? '' : 's'}`
+    const clean = ch.files === 0 && ch.unpushed === 0
+    panels.push({
+      title: 'changes',
+      right: clean ? [{ t: 'clean', c: C.dim }] : undefined,
+      rows: clean
+        ? [{ segs: [{ t: 'nothing to commit or push', c: C.dim }], prio: 42 }]
+        : [
+            {
+              segs: [
+                { t: `${n(ch.files, 'file')} changed`, c: C.text },
+                { t: ' · ', c: C.dim },
+                { t: `+${ch.added}`, c: C.good },
+                { t: ' ' },
+                { t: `−${ch.removed}`, c: C.warn },
+              ],
+              prio: 42,
+            },
+            { segs: ch.unpushed ? [{ t: `${n(ch.unpushed, 'commit')} not pushed`, c: C.accent }] : [{ t: 'nothing to push', c: C.dim }], prio: 41 },
+          ],
+      prio: 40,
+    })
+  }
+
   if (s.session.length || s.cost) {
     panels.push({
       title: 'session',

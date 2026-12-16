@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Meter, Progress, ProgressUpdate, Settings } from '../types'
+import { sampleChanges } from './changes'
 import { BG, C, drawPane } from './draw'
 import { DEFAULTS, readSettings, savedText, settingsUpdate, SETTINGS_TOOL } from './settings'
 import { applyUpdate, classifySwap, configRoot, isEmptyUpdate, movePlan, planFile, pruneOld, readPlan, sessionsDir, summarize, writeSerial } from './store'
@@ -59,6 +60,16 @@ async function place($: EngineInterface): Promise<{ cwd: string; home: string; b
   return { cwd, home, branch }
 }
 
+// The changes box refreshes every 15 seconds and after each tool call.
+const CHANGES_EVERY = 15_000
+let lastChanges = 0
+export async function refreshChanges($: EngineInterface): Promise<void> {
+  lastChanges = Date.now()
+  const cwd = await $.session.cwd()
+  const changes = await sampleChanges($, cwd)
+  await update($, snap, prev => (prev ? { ...prev, changes } : prev))
+}
+
 async function sample($: EngineInterface): Promise<void> {
   const { file, progress, savedAt } = await findPlan($)
 
@@ -95,7 +106,8 @@ async function sample($: EngineInterface): Promise<void> {
   }
 
   const where = await place($)
-  await update($, snap, () => ({ progress, file, savedAt, checkedAt: Date.now(), system, session, cost, ...where }))
+  await update($, snap, prev => ({ progress, file, savedAt, checkedAt: Date.now(), system, session, cost, ...where, changes: settings.changes ? (prev?.changes ?? null) : null }))
+  if (settings.changes && Date.now() - lastChanges >= CHANGES_EVERY) quiet(refreshChanges($))
   openForPlan($, progress)
 }
 
@@ -117,6 +129,7 @@ const UNREADABLE = 'The plan file is unreadable. Call again with reset: true and
 export const register: Register = (on, options) => {
   settings = readSettings(options)
   planOpened = false
+  lastChanges = 0
 
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'progress', description: 'Open the progress pane' })
@@ -183,6 +196,13 @@ export const register: Register = (on, options) => {
     }
     return { result: savedText(u.set) }
   }).catch(() => ({ deny: 'The progress pane could not save the setting. Try again.' }))
+
+  // After any tool call: refresh the changes box, which the call may change.
+  on('tool.call', async ($, e, next) => {
+    const r = await next(e)
+    if (settings.changes) quiet(refreshChanges($))
+    return r
+  }).catch(($, e, next) => next(e))
 
   on('command.run', { command: 'progress' }, async $ => {
     await sample($)

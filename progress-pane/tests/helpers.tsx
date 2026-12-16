@@ -17,8 +17,8 @@ export type SetupOptions = {
   platform?: string
   surface?: 'terminal' | 'desktop' | null
   env?: Record<string, string>
-  // Answers process.run with this stdout (exit code 0); throw to fail the run.
-  run?: (argv: readonly string[]) => string
+  // Answers process.run: a string is stdout with exit code 0; throw to fail.
+  run?: (argv: readonly string[]) => string | { exitCode: number; stdout?: string }
   // What session.surfaces answers; default: the surface given, else none.
   surfaces?: string[]
   // The session's folder (default ~/work/app) and its git branch (default: no repo).
@@ -29,7 +29,7 @@ export type SetupOptions = {
 const dirOf = (p: string) => p.slice(0, p.lastIndexOf('/'))
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1)
 
-export type Setup = { files: Files; session: { id: string }; tools: any[]; removed: string[]; opened: any[]; configSets: any[] }
+export type Setup = { files: Files; session: { id: string }; tools: any[]; removed: string[]; opened: any[]; configSets: any[]; runs: string[][] }
 
 export function setup(on: any, opts: SetupOptions = {}): Setup {
   const files: Files = new Map()
@@ -43,6 +43,7 @@ export function setup(on: any, opts: SetupOptions = {}): Setup {
   const removed: string[] = []
   const opened: any[] = []
   const configSets: any[] = []
+  const runs: string[][] = []
 
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
   on('session.attach', (_: unknown, e: any) => ({ clientId: e.clientId }))
@@ -93,9 +94,11 @@ export function setup(on: any, opts: SetupOptions = {}): Setup {
     return { value: undefined }
   })
   on('process.run', (_: unknown, e: any) => {
+    runs.push([...e.argv])
     try {
-      const stdout = opts.run ? opts.run(e.argv) : LINUX_OUT
-      return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+      const out = opts.run ? opts.run(e.argv) : LINUX_OUT
+      const { exitCode, stdout = '' } = typeof out === 'string' ? { exitCode: 0, stdout: out } : out
+      return { value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     } catch (err) {
       return { value: { exitCode: 1, stdout: '', stderr: String(err), isStdoutTruncated: false, isStderrTruncated: false } }
     }
@@ -119,7 +122,7 @@ export function setup(on: any, opts: SetupOptions = {}): Setup {
   })
   const surface = opts.surface === undefined ? 'terminal' : opts.surface
   on('session.surfaces', () => ({ value: opts.surfaces ?? (surface ? [surface] : []) }))
-  return { files, session, tools, removed, opened, configSets }
+  return { files, session, tools, removed, opened, configSets, runs }
 }
 
 export const PROGRESS = 'mcp__progress-pane__progress'
@@ -167,6 +170,11 @@ export async function mountPane(
   const lines = rows_.filter(r => /^[╭│╰].*[╮│╯]$/.test(r))
   const titles = lines.filter(l => l.startsWith('╭')).map(l => /^╭─┐(.*?)┌/.exec(l)?.[1] ?? '')
   return { rows: rows_, lines, titles, ui }
+}
+
+// Waits until cond() holds (work left running unawaited), up to about a second.
+export async function until(cond: () => boolean): Promise<void> {
+  for (let i = 0; i < 100 && !cond(); i++) await new Promise(r => setTimeout(r, 10))
 }
 
 export const plan = (title: string, more: object = {}) => JSON.stringify({ title, status: 'running', ...more })

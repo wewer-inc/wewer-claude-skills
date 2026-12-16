@@ -30,6 +30,9 @@ export type ProgressUpdate = {
   log?: string | string[]
   reset?: boolean
 }
+// What the changes box shows: files changed, lines added and removed, and
+// commits on no remote branch.
+export type Changes = { files: number; added: number; removed: number; unpushed: number }
 // The pane's userConfig fields, as register() reads them.
 export type Settings = { changes: boolean; system: boolean; open: 'always' | 'plan' | 'manual' }
 export type Meter = { label: string; used: number; detail: string }
@@ -45,6 +48,8 @@ export type Snapshot = {
   cwd: string
   home: string
   branch: string | null
+  // Null when the box is off, or git can't answer for this folder.
+  changes: Changes | null
 }
 
 declare module 'claude-code' {
